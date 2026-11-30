@@ -18,6 +18,15 @@ jobs:
           submodules: false
       - run: git submodule update --init --depth 1 tests/util/std
       - uses: dsherret/rust-toolchain-file@3551321aa44dd44a0393eb3b6bdfbc5d25ecf621
+      # As Dodo's ci.generated.yml: the macOS arm64 build links with ld64.lld.
+      - run: echo $GITHUB_WORKSPACE/third_party/prebuilt/mac >> $GITHUB_PATH
+      - uses: denoland/setup-deno@667a34cdef165d8d2b2e98dde39547c9daac7282
+        with:
+          deno-version: v2.x
+      - if: matrix.os == 'macos-15'
+        env:
+          GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
+        run: ./tools/install_prebuilt.js ld64.lld
       - run: cargo build --locked -p deno --bin deno
       - name: Loop tls_sni_test (concurrency 1 and 4)
         run: |

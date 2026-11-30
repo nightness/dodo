@@ -3,7 +3,7 @@
 name: tls-sni-loop
 on:
   push:
-    branches: [wip/tls-sni-loop]
+    branches: [wip/tls-sni-loop, wip/tls-sni-tokio, wip/tls-sni-mio]
 jobs:
   loop:
     strategy:
@@ -42,41 +42,3 @@ jobs:
           echo "pass=$pass hang=$hang fail=$fail"
           echo "--- name resolution"; dscacheutil -q host -a name localhost; cat /etc/hosts | grep -v '^#'
 
-  # The same loop on the Denext-Deno fork's released runtime (3.0.0-denext.34) and its own
-  # tls_sni_test (the public resolveCertificate API), for comparison. No build: the release CLI.
-  fork:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-15-intel
-            target: x86_64-apple-darwin
-          - os: macos-15
-            target: aarch64-apple-darwin
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: Brainwires/deno
-          ref: denext-runtime-v3.0.0-denext.34
-          submodules: false
-      - run: git submodule update --init --depth 1 tests/util/std
-      - name: Fetch the fork's release CLI
-        env:
-          GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
-        run: |
-          gh release download denext-runtime-v3.0.0-denext.34 -R Brainwires/deno -p "deno-cli-3.0.0-denext.34-${{ matrix.target }}.zip" -D cli
-          unzip -q cli/*.zip -d cli && ls cli && ./cli/deno --version
-      - name: Loop the fork's tls_sni_test
-        run: |
-          set +e
-          pass=0; hang=0; fail=0
-          for i in $(seq 1 60); do
-            perl -e 'alarm shift; exec @ARGV' 60 ./cli/deno test --config tests/config/deno.json --no-lock --unstable-net \
-              --location=http://127.0.0.1:4545/ --no-prompt --unsafely-ignore-certificate-errors -A \
-              tests/unit/tls_sni_test.ts > run.log 2>&1
-            rc=$?
-            if [ $rc = 0 ]; then pass=$((pass+1)); elif [ $rc = 142 ]; then hang=$((hang+1)); echo "=== hang $i"; cat run.log; else fail=$((fail+1)); echo "=== fail $i"; tail -40 run.log; fi
-          done
-          echo "pass=$pass hang=$hang fail=$fail"

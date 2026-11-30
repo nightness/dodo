@@ -1,7 +1,9 @@
 # Debug only (never merged): loop tests/unit/tls_sni_test.ts on GitHub's macOS
 # runners to catch the listenResolver hang seen on are-we-dodo-yet/dodo#37.
 name: tls-sni-loop
-on: workflow_dispatch
+on:
+  push:
+    branches: [wip/tls-sni-loop]
 jobs:
   loop:
     strategy:
@@ -22,11 +24,11 @@ jobs:
           set +e
           pass=0; hang=0; fail=0
           for i in $(seq 1 60); do
-            timeout 60 target/debug/deno test --config tests/config/deno.json --no-lock --unstable-net \
+            perl -e 'alarm shift; exec @ARGV' 60 target/debug/deno test --config tests/config/deno.json --no-lock --unstable-net \
               --location=http://127.0.0.1:4545/ --no-prompt --unsafely-ignore-certificate-errors -A \
               tests/unit/tls_sni_test.ts > run.log 2>&1
             rc=$?
-            if [ $rc = 0 ]; then pass=$((pass+1)); elif [ $rc = 124 ]; then hang=$((hang+1)); echo "=== hang $i"; cat run.log; else fail=$((fail+1)); echo "=== fail $i"; tail -40 run.log; fi
+            if [ $rc = 0 ]; then pass=$((pass+1)); elif [ $rc = 142 ]; then hang=$((hang+1)); echo "=== hang $i"; cat run.log; else fail=$((fail+1)); echo "=== fail $i"; tail -40 run.log; fi
           done
           echo "pass=$pass hang=$hang fail=$fail"
           echo "--- name resolution"; dscacheutil -q host -a name localhost; cat /etc/hosts | grep -v '^#'

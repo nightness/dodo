@@ -1,0 +1,32 @@
+# Debug only (never merged): loop tests/unit/tls_sni_test.ts on GitHub's macOS
+# runners to catch the listenResolver hang seen on are-we-dodo-yet/dodo#37.
+name: tls-sni-loop
+on: workflow_dispatch
+jobs:
+  loop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - run: git submodule update --init --depth 1 tests/util/std
+      - uses: dsherret/rust-toolchain-file@3551321aa44dd44a0393eb3b6bdfbc5d25ecf621
+      - run: cargo build --locked -p deno --bin deno
+      - name: Loop tls_sni_test (concurrency 1 and 4)
+        run: |
+          set +e
+          pass=0; hang=0; fail=0
+          for i in $(seq 1 60); do
+            timeout 60 target/debug/deno test --config tests/config/deno.json --no-lock --unstable-net \
+              --location=http://127.0.0.1:4545/ --no-prompt --unsafely-ignore-certificate-errors -A \
+              tests/unit/tls_sni_test.ts > run.log 2>&1
+            rc=$?
+            if [ $rc = 0 ]; then pass=$((pass+1)); elif [ $rc = 124 ]; then hang=$((hang+1)); echo "=== hang $i"; cat run.log; else fail=$((fail+1)); echo "=== fail $i"; tail -40 run.log; fi
+          done
+          echo "pass=$pass hang=$hang fail=$fail"
+          echo "--- name resolution"; dscacheutil -q host -a name localhost; cat /etc/hosts | grep -v '^#'

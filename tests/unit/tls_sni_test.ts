@@ -46,12 +46,15 @@ Deno.test(
     for (
       const server of ["server-1", "server-2", "fail-server-3", "fail-server-4"]
     ) {
+      console.error(`[tls-loop] ${server}: connect to ${JSON.stringify(listener.addr)}`);
       const conn = await Deno.connectTls({
         hostname: "localhost",
         [serverNameSymbol]: server,
         port: listener.addr.port,
       });
+      console.error(`[tls-loop] ${server}: connected ${JSON.stringify(conn.localAddr)} -> ${JSON.stringify(conn.remoteAddr)}`);
       const serverConn = await listener.accept();
+      console.error(`[tls-loop] ${server}: accepted, handshaking`);
       if (server.startsWith("fail-")) {
         await assertRejects(async () => await conn.handshake());
         await assertRejects(async () => await serverConn.handshake());

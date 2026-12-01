@@ -1,0 +1,46 @@
+# Debug only (never merged): loop tests/unit/tls_sni_test.ts on GitHub's macOS
+# runners to catch the listenResolver hang seen on are-we-dodo-yet/dodo#37.
+# This branch: proof that the rustls-tokio-stream acceptor fix alone removes the hang.
+name: tls-sni-loop
+on:
+  push:
+    branches: [wip/rts-acceptor-fix]
+jobs:
+  loop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - run: git submodule update --init --depth 1 tests/util/std
+      - uses: dsherret/rust-toolchain-file@3551321aa44dd44a0393eb3b6bdfbc5d25ecf621
+      # As Dodo's ci.generated.yml: the macOS arm64 build links with ld64.lld.
+      - run: echo $GITHUB_WORKSPACE/third_party/prebuilt/mac >> $GITHUB_PATH
+      - uses: denoland/setup-deno@667a34cdef165d8d2b2e98dde39547c9daac7282
+        with:
+          deno-version: v2.x
+      - if: matrix.os == 'macos-15'
+        env:
+          GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
+        run: ./tools/install_prebuilt.js ld64.lld
+      # Stock tokio 1.54.1 from crates.io; only rustls-tokio-stream is patched (.github/rts-fixed:
+      # the acceptor treats a WouldBlock after readable() as a spurious wakeup).
+      - run: cargo build --locked -p deno --bin deno
+      - name: Loop tls_sni_test (concurrency 1 and 4)
+        run: |
+          set +e
+          pass=0; hang=0; fail=0
+          for i in $(seq 1 60); do
+            perl -e 'alarm shift; exec @ARGV' 60 target/debug/deno test --config tests/config/deno.json --no-lock --unstable-net \
+              --location=http://127.0.0.1:4545/ --no-prompt --unsafely-ignore-certificate-errors -A \
+              tests/unit/tls_sni_test.ts > run.log 2>&1
+            rc=$?
+            if [ $rc = 0 ]; then pass=$((pass+1)); elif [ $rc = 142 ]; then hang=$((hang+1)); echo "=== hang $i"; cat run.log; else fail=$((fail+1)); echo "=== fail $i"; tail -40 run.log; fi
+          done
+          echo "pass=$pass hang=$hang fail=$fail"
+          echo "--- name resolution"; dscacheutil -q host -a name localhost; cat /etc/hosts | grep -v '^#'

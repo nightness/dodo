@@ -1,0 +1,448 @@
+diff --git a/tokio/src/net/tcp/listener.rs b/tokio/src/net/tcp/listener.rs
+index 61a54f11..c7c788b3 100644
+--- a/tokio/src/net/tcp/listener.rs
++++ b/tokio/src/net/tcp/listener.rs
+@@ -166,7 +166,7 @@ impl TcpListener {
+             .async_io(Interest::READABLE, || self.io.accept())
+             .await?;
+ 
+-        let stream = TcpStream::new(mio)?;
++        let stream = TcpStream::new_accepted(mio)?;
+         Ok((stream, addr))
+     }
+ 
+@@ -182,7 +182,7 @@ impl TcpListener {
+ 
+             match self.io.accept() {
+                 Ok((io, addr)) => {
+-                    let io = TcpStream::new(io)?;
++                    let io = TcpStream::new_accepted(io)?;
+                     return Poll::Ready(Ok((io, addr)));
+                 }
+                 Err(ref e) if e.kind() == io::ErrorKind::WouldBlock => {
+diff --git a/tokio/src/net/tcp/stream.rs b/tokio/src/net/tcp/stream.rs
+index cddc570d..17752bc8 100644
+--- a/tokio/src/net/tcp/stream.rs
++++ b/tokio/src/net/tcp/stream.rs
+@@ -165,6 +165,18 @@ impl TcpStream {
+         Ok(TcpStream { io })
+     }
+ 
++    /// A stream returned by `accept`: assumed readable and writable, so that
++    /// its first read and write try the socket instead of waiting for the
++    /// driver's first event (see `Registration::assume_ready`).
++    pub(crate) fn new_accepted(connected: mio::net::TcpStream) -> io::Result<TcpStream> {
++        let stream = TcpStream::new(connected)?;
++        stream
++            .io
++            .registration()
++            .assume_ready(Ready::READABLE | Ready::WRITABLE);
++        Ok(stream)
++    }
++
+     /// Creates new `TcpStream` from a `std::net::TcpStream`.
+     ///
+     /// This function is intended to be used to wrap a TCP stream from the
+diff --git a/tokio/src/net/unix/listener.rs b/tokio/src/net/unix/listener.rs
+index b39eedde..00cf9e38 100644
+--- a/tokio/src/net/unix/listener.rs
++++ b/tokio/src/net/unix/listener.rs
+@@ -214,7 +214,7 @@ impl UnixListener {
+             .await?;
+ 
+         let addr = SocketAddr(addr);
+-        let stream = UnixStream::new(mio)?;
++        let stream = UnixStream::new_accepted(mio)?;
+         Ok((stream, addr))
+     }
+ 
+@@ -227,7 +227,7 @@ impl UnixListener {
+     pub fn poll_accept(&self, cx: &mut Context<'_>) -> Poll<io::Result<(UnixStream, SocketAddr)>> {
+         let (sock, addr) = ready!(self.io.registration().poll_read_io(cx, || self.io.accept()))?;
+         let addr = SocketAddr(addr);
+-        let sock = UnixStream::new(sock)?;
++        let sock = UnixStream::new_accepted(sock)?;
+         Poll::Ready(Ok((sock, addr)))
+     }
+ }
+diff --git a/tokio/src/net/unix/stream.rs b/tokio/src/net/unix/stream.rs
+index 071ebad7..910962a3 100644
+--- a/tokio/src/net/unix/stream.rs
++++ b/tokio/src/net/unix/stream.rs
+@@ -918,6 +918,16 @@ impl UnixStream {
+         Ok((a, b))
+     }
+ 
++    /// See `TcpStream::new_accepted`.
++    pub(crate) fn new_accepted(stream: mio::net::UnixStream) -> io::Result<UnixStream> {
++        let stream = UnixStream::new(stream)?;
++        stream
++            .io
++            .registration()
++            .assume_ready(Ready::READABLE | Ready::WRITABLE);
++        Ok(stream)
++    }
++
+     pub(crate) fn new(stream: mio::net::UnixStream) -> io::Result<UnixStream> {
+         let io = PollEvented::new(stream)?;
+         Ok(UnixStream { io })
+diff --git a/tokio/src/runtime/io/registration.rs b/tokio/src/runtime/io/registration.rs
+index 63b6a6d7..716da62b 100644
+--- a/tokio/src/runtime/io/registration.rs
++++ b/tokio/src/runtime/io/registration.rs
+@@ -104,6 +104,16 @@ impl Registration {
+         self.shared.clear_readiness(event);
+     }
+ 
++    /// Marks the resource ready without waiting for the driver's first event.
++    /// Used for accepted sockets, which are writable and usually already hold
++    /// the peer's first bytes; under load that first event can queue behind
++    /// every established connection's events. A wrong guess costs one
++    /// `WouldBlock`, which clears the readiness again.
++    #[cfg(feature = "net")]
++    pub(crate) fn assume_ready(&self, ready: crate::io::Ready) {
++        self.shared.assume_ready(ready);
++    }
++
+     // Uses the poll path, requiring the caller to ensure mutual exclusion for
+     // correctness. Only the last task to call this function is notified.
+     pub(crate) fn poll_read_ready(&self, cx: &mut Context<'_>) -> Poll<io::Result<ReadyEvent>> {
+diff --git a/tokio/src/runtime/io/scheduled_io.rs b/tokio/src/runtime/io/scheduled_io.rs
+index 713d74cb..49072a74 100644
+--- a/tokio/src/runtime/io/scheduled_io.rs
++++ b/tokio/src/runtime/io/scheduled_io.rs
+@@ -184,6 +184,17 @@ impl Default for ScheduledIo {
+ }
+ 
+ impl ScheduledIo {
++    /// Marks the resource ready in the given directions without an event from
++    /// the driver. Readiness may have false positives; an operation that finds
++    /// the resource not ready clears it as usual. Leaves the tick alone and
++    /// does nothing after shutdown.
++    pub(super) fn assume_ready(&self, ready: Ready) {
++        let _ = self.readiness.fetch_update(AcqRel, Acquire, |curr| {
++            (SHUTDOWN.unpack(curr) == 0)
++                .then(|| READINESS.pack(READINESS.unpack(curr) | ready.as_usize(), curr))
++        });
++    }
++
+     pub(crate) fn token(&self) -> mio::Token {
+         mio::Token(super::EXPOSE_IO.expose_provenance(self))
+     }
+@@ -219,7 +230,11 @@ impl ScheduledIo {
+                 Tick::Set => tick.wrapping_add(1) % MAX_TICK,
+             };
+             let ready = Ready::from_usize(READINESS.unpack(curr));
+-            Some(TICK.pack(new_tick, f(ready).as_usize()))
++            // Keep the shutdown bit, so that a clear after shutdown (a
++            // `WouldBlock` observed once the driver is gone) does not turn the
++            // next wait into a wait for an event that will never come.
++            let next = TICK.pack(new_tick, f(ready).as_usize());
++            Some(SHUTDOWN.pack(SHUTDOWN.unpack(curr), next))
+         });
+     }
+ 
+diff --git a/tokio/tests/tcp_accept_ready.rs b/tokio/tests/tcp_accept_ready.rs
+new file mode 100644
+index 00000000..d939d155
+--- /dev/null
++++ b/tokio/tests/tcp_accept_ready.rs
+@@ -0,0 +1,210 @@
++#![warn(rust_2018_idioms)]
++#![cfg(all(feature = "full", not(target_os = "wasi"), not(miri)))]
++
++//! An accepted socket starts out assumed readable and writable, so its first
++//! read and write try the syscall instead of waiting for the driver's first
++//! event.
++
++use futures::FutureExt;
++use std::future::Future;
++use std::io::{IoSlice, Write};
++use std::pin::pin;
++use std::task::{Context, Poll};
++use tokio::io::{AsyncReadExt, AsyncWriteExt, Interest};
++use tokio::net::{TcpListener, TcpStream};
++
++/// Waits until `n` bytes are queued on `s`, using a raw `MSG_PEEK` that does not touch
++/// tokio's readiness, so a test never depends on loopback delivery timing.
++fn wait_until_queued(s: &TcpStream, n: usize) {
++    if n == 0 {
++        return;
++    }
++    let sock = socket2::SockRef::from(s);
++    let mut buf = [std::mem::MaybeUninit::<u8>::uninit(); 64];
++    assert!(n <= buf.len());
++    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
++    while !matches!(sock.peek(&mut buf), Ok(m) if m >= n) {
++        assert!(
++            std::time::Instant::now() < deadline,
++            "peer's bytes never arrived"
++        );
++        std::thread::yield_now();
++    }
++}
++
++async fn accepted_with(data: &[u8]) -> (TcpStream, std::net::TcpStream) {
++    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
++    let mut client = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
++    client.write_all(data).unwrap();
++    let (s, _) = listener.accept().await.unwrap();
++    wait_until_queued(&s, data.len());
++    (s, client)
++}
++
++#[tokio::test]
++async fn accepted_stream_reads_without_waiting_for_an_event() {
++    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
++    let addr = listener.local_addr().unwrap();
++
++    // The peer connects and sends before we accept, as a client racing an
++    // overloaded server does.
++    let mut client = std::net::TcpStream::connect(addr).unwrap();
++    client.write_all(b"hello").unwrap();
++
++    let (stream, _) = listener.accept().await.unwrap();
++    wait_until_queued(&stream, 5);
++
++    // `try_read` never waits for the driver; if the socket did not start out
++    // readable it would return `WouldBlock` here despite the queued data.
++    let mut buf = [0u8; 16];
++    let n = stream
++        .try_read(&mut buf)
++        .expect("data was queued before the first read");
++    assert_eq!(&buf[..n], b"hello");
++    // The first write tries the socket too.
++    assert_eq!(stream.try_write(b"world").unwrap(), 5);
++}
++
++#[tokio::test]
++async fn accepted_stream_with_no_data_still_waits() {
++    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
++    let addr = listener.local_addr().unwrap();
++    let mut client = std::net::TcpStream::connect(addr).unwrap();
++    let (stream, _) = listener.accept().await.unwrap();
++
++    // Nothing queued at accept time: the socket is assumed readable (a false
++    // positive) until a read finds nothing, and it is writable.
++    assert!(stream.readable().now_or_never().is_some());
++    let mut buf = [0u8; 16];
++    let err = stream.try_read(&mut buf).unwrap_err();
++    assert_eq!(err.kind(), std::io::ErrorKind::WouldBlock);
++    assert!(stream.readable().now_or_never().is_none());
++    assert_eq!(stream.try_write(b"early").unwrap(), 5);
++    // The normal event path still delivers data that arrives later.
++    client.write_all(b"later").unwrap();
++    stream.readable().await.unwrap();
++    let n = stream.try_read(&mut buf).unwrap();
++    assert_eq!(&buf[..n], b"later");
++}
++
++// The `AsyncRead`/`AsyncWrite` path (`PollEvented`), which HTTP stacks use.
++#[tokio::test]
++async fn first_poll_read_and_write_are_ready() {
++    let (mut s, _c) = accepted_with(b"hello").await;
++    let mut cx = Context::from_waker(futures::task::noop_waker_ref());
++    let mut buf = [0u8; 16];
++    assert!(matches!(
++        pin!(s.read(&mut buf)).poll(&mut cx),
++        Poll::Ready(Ok(5))
++    ));
++    assert!(matches!(
++        pin!(s.write(b"x")).poll(&mut cx),
++        Poll::Ready(Ok(1))
++    ));
++}
++
++// A read that fills the buffer keeps the socket readable, so draining
++// continues without an event.
++#[tokio::test]
++async fn full_first_read_keeps_draining() {
++    let (mut s, _c) = accepted_with(b"helloworld").await;
++    let mut cx = Context::from_waker(futures::task::noop_waker_ref());
++    let mut buf = [0u8; 5];
++    assert!(matches!(
++        pin!(s.read(&mut buf)).poll(&mut cx),
++        Poll::Ready(Ok(5))
++    ));
++    assert!(matches!(
++        pin!(s.read(&mut buf)).poll(&mut cx),
++        Poll::Ready(Ok(5))
++    ));
++}
++
++// After the runtime is gone: later reads still report the driver gone rather
++// than hang.
++#[test]
++fn later_reads_after_runtime_drop_report_shutdown() {
++    let rt = tokio::runtime::Builder::new_current_thread()
++        .enable_all()
++        .build()
++        .unwrap();
++    let (mut s, _c) = rt.block_on(accepted_with(b"hello"));
++    drop(rt);
++    assert_eq!(s.try_read(&mut [0u8; 5]).unwrap(), 5);
++    // This read finds nothing and clears readiness after shutdown; the
++    // shutdown bit must survive that or the read below would hang.
++    let _ = s.try_read(&mut [0u8; 5]);
++    let rt2 = tokio::runtime::Builder::new_current_thread()
++        .enable_all()
++        .build()
++        .unwrap();
++    rt2.block_on(async {
++        let r = tokio::time::timeout(std::time::Duration::from_secs(1), s.read(&mut [0u8; 5]))
++            .await
++            .expect("read hung instead of reporting shutdown");
++        assert!(tokio::runtime::is_rt_shutdown_err(&r.unwrap_err()));
++    });
++}
++
++#[cfg(unix)]
++#[tokio::test]
++async fn unix_accepted_stream_reads_without_an_event() {
++    let dir = tempfile::tempdir().unwrap();
++    let path = dir.path().join("sock");
++    let listener = tokio::net::UnixListener::bind(&path).unwrap();
++    let mut client = std::os::unix::net::UnixStream::connect(&path).unwrap();
++    client.write_all(b"hello").unwrap();
++    let (s, _) = listener.accept().await.unwrap();
++    // Same-host UDS write is synchronous into the peer's buffer; peek to be sure.
++    let sock = socket2::SockRef::from(&s);
++    let mut peek = [std::mem::MaybeUninit::<u8>::uninit(); 8];
++    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
++    while !matches!(sock.peek(&mut peek), Ok(m) if m >= 5) {
++        assert!(std::time::Instant::now() < deadline);
++        std::thread::yield_now();
++    }
++    let mut buf = [0u8; 16];
++    assert_eq!(s.try_read(&mut buf).unwrap(), 5);
++}
++
++// `peek` goes through `async_io`.
++#[tokio::test]
++async fn peek_first_poll_ready() {
++    let (s, _c) = accepted_with(b"hello").await;
++    let mut cx = Context::from_waker(futures::task::noop_waker_ref());
++    let mut buf = [0u8; 16];
++    let r = pin!(s.peek(&mut buf)).poll(&mut cx);
++    assert!(matches!(r, Poll::Ready(Ok(5))), "{r:?}");
++}
++
++// `write_vectored` goes through `poll_write_io` / `poll_io`.
++#[tokio::test]
++async fn write_vectored_first_poll_ready() {
++    let (mut s, _c) = accepted_with(b"").await;
++    let mut cx = Context::from_waker(futures::task::noop_waker_ref());
++    let bufs = [IoSlice::new(b"ab"), IoSlice::new(b"cd")];
++    let r = pin!(s.write_vectored(&bufs)).poll(&mut cx);
++    assert!(matches!(r, Poll::Ready(Ok(4))), "{r:?}");
++}
++
++// An `async_io` whose closure finds the assumed readiness wrong clears it,
++// waits for the driver, and calls the closure again once data arrives.
++#[tokio::test]
++async fn async_io_wouldblock_falls_back_to_wait() {
++    let (s, mut c) = accepted_with(b"").await;
++    let calls = std::cell::Cell::new(0);
++    let fut = s.async_io(Interest::READABLE, || {
++        calls.set(calls.get() + 1);
++        let mut b = [std::mem::MaybeUninit::<u8>::uninit(); 8];
++        socket2::SockRef::from(&s).recv(&mut b)
++    });
++    let mut fut = pin!(fut);
++    assert!(fut.as_mut().now_or_never().is_none());
++    c.write_all(b"xyz").unwrap();
++    let n = tokio::time::timeout(std::time::Duration::from_secs(5), fut)
++        .await
++        .unwrap()
++        .unwrap();
++    assert_eq!(n, 3);
++    assert!(calls.get() >= 2, "calls={}", calls.get());
++}
+diff --git a/tokio/tests/tcp_stream.rs b/tokio/tests/tcp_stream.rs
+index 5c2a6519..2863b522 100644
+--- a/tokio/tests/tcp_stream.rs
++++ b/tokio/tests/tcp_stream.rs
+@@ -59,6 +59,13 @@ async fn try_read_write() {
+     let (server, _) = listener.accept().await.unwrap();
+     let mut written = DATA.to_vec();
+ 
++    // An accepted socket starts out assumed readable; a read that finds
++    // nothing clears that.
++    assert_eq!(
++        server.try_read(&mut [0; 1]).unwrap_err().kind(),
++        io::ErrorKind::WouldBlock
++    );
++
+     // Track the server receiving data
+     let mut readable = task::spawn(server.readable());
+     assert_pending!(readable.poll());
+@@ -235,7 +242,10 @@ macro_rules! assert_not_writable_by_polling {
+ async fn poll_read_ready() {
+     let (mut client, mut server) = create_pair().await;
+ 
+-    // Initial state - not readable.
++    // Initial state - an accepted socket is assumed readable until a read
++    // finds nothing.
++    assert_readable_by_polling!(server);
++    read_until_pending(&mut server);
+     assert_not_readable_by_polling!(server);
+ 
+     // There is data in the buffer - readable.
+@@ -325,6 +335,13 @@ async fn try_read_buf() {
+     let (server, _) = listener.accept().await.unwrap();
+     let mut written = DATA.to_vec();
+ 
++    // An accepted socket starts out assumed readable; a read that finds
++    // nothing clears that.
++    assert_eq!(
++        server.try_read(&mut [0; 1]).unwrap_err().kind(),
++        io::ErrorKind::WouldBlock
++    );
++
+     // Track the server receiving data
+     let mut readable = task::spawn(server.readable());
+     assert_pending!(readable.poll());
+diff --git a/tokio/tests/uds_stream.rs b/tokio/tests/uds_stream.rs
+index 13cd6711..3de3751c 100644
+--- a/tokio/tests/uds_stream.rs
++++ b/tokio/tests/uds_stream.rs
+@@ -111,6 +111,13 @@ async fn try_read_write() -> std::io::Result<()> {
+     let (server, _) = listener.accept().await?;
+     let mut written = msg.to_vec();
+ 
++    // An accepted socket starts out assumed readable; a read that finds
++    // nothing clears that.
++    assert_eq!(
++        server.try_read(&mut [0; 1]).unwrap_err().kind(),
++        io::ErrorKind::WouldBlock
++    );
++
+     // Track the server receiving data
+     let mut readable = task::spawn(server.readable());
+     assert_pending!(readable.poll());
+@@ -271,7 +278,10 @@ macro_rules! assert_not_writable_by_polling {
+ async fn poll_read_ready() {
+     let (mut client, mut server) = create_pair().await;
+ 
+-    // Initial state - not readable.
++    // Initial state - an accepted socket is assumed readable until a read
++    // finds nothing.
++    assert_readable_by_polling!(server);
++    read_until_pending(&mut server);
+     assert_not_readable_by_polling!(server);
+ 
+     // There is data in the buffer - readable.
+@@ -348,6 +358,13 @@ async fn try_read_buf() -> std::io::Result<()> {
+     let (server, _) = listener.accept().await?;
+     let mut written = msg.to_vec();
+ 
++    // An accepted socket starts out assumed readable; a read that finds
++    // nothing clears that.
++    assert_eq!(
++        server.try_read(&mut [0; 1]).unwrap_err().kind(),
++        io::ErrorKind::WouldBlock
++    );
++
+     // Track the server receiving data
+     let mut readable = task::spawn(server.readable());
+     assert_pending!(readable.poll());

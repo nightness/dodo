@@ -3,7 +3,7 @@
 name: tls-sni-loop
 on:
   push:
-    branches: [wip/bisect-revert, wip/bisect-pick]
+    branches: [wip/bisect2-pick8435]
 jobs:
   loop:
     strategy:
@@ -13,8 +13,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     env:
-      TOKIO_TAG: tokio-1.54.1
-      TOKIO_PATCH: revert-8435.patch
+      TOKIO_TAG: tokio-1.53.3
+      TOKIO_PATCH: pick-8435-all.patch
     steps:
       - uses: actions/checkout@v4
         with:

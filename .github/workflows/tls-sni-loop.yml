@@ -37,7 +37,6 @@ jobs:
           git -C ../tokio-src checkout -q "$TOKIO_REV"
           perl -0pi -e 's/^version = "1\.53\.\d+"/version = "1.53.3"/m' ../tokio-src/tokio/Cargo.toml
           grep -m1 '^version' ../tokio-src/tokio/Cargo.toml
-          printf '\n[patch.crates-io]\ntokio = { path = "../tokio-src/tokio" }\n' >> Cargo.toml
           grep -A2 'name = "tokio"$' Cargo.lock
       - run: cargo build --locked -p deno --bin deno
       - name: Loop tls_sni_test (concurrency 1 and 4)

@@ -3,7 +3,7 @@
 name: tls-sni-loop
 on:
   push:
-    branches: [wip/tls-sni-loop, wip/bisect-mio, wip/bisect-tokio]
+    branches: [wip/bisect-8435, wip/bisect-8435-parent]
 jobs:
   loop:
     strategy:
@@ -12,6 +12,8 @@ jobs:
         os: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
+    env:
+      TOKIO_REV: af8544af39f1bb0ee1a0244b3f4c5ed677980f95
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,7 +29,18 @@ jobs:
         env:
           GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
         run: ./tools/install_prebuilt.js ld64.lld
-      - run: cargo build --locked -p deno --bin deno
+      # Bisect: tokio from git at TOKIO_REV (relabelled 1.53.3, which tokio-vsock
+      # needs; master was 1.53.1 then), patched in by path.
+      - name: Patch tokio at TOKIO_REV
+        run: |
+          git clone -q --filter=blob:none https://github.com/tokio-rs/tokio ../tokio-src
+          git -C ../tokio-src checkout -q "$TOKIO_REV"
+          perl -0pi -e 's/^version = "1\.53\.\d+"/version = "1.53.3"/m' ../tokio-src/tokio/Cargo.toml
+          grep -m1 '^version' ../tokio-src/tokio/Cargo.toml
+          printf '\n[patch.crates-io]\ntokio = { path = "../tokio-src/tokio" }\n' >> Cargo.toml
+          cargo update -p tokio@1.54.1 --precise 1.53.3
+          grep -A2 'name = "tokio"$' Cargo.lock
+      - run: cargo build -p deno --bin deno
       - name: Loop tls_sni_test (concurrency 1 and 4)
         run: |
           set +e

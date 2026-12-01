@@ -3,7 +3,7 @@
 name: tls-sni-loop
 on:
   push:
-    branches: [wip/bisect-8435, wip/bisect-8435-parent]
+    branches: [wip/bisect-revert, wip/bisect-pick]
 jobs:
   loop:
     strategy:
@@ -13,7 +13,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     env:
-      TOKIO_REV: af8544af39f1bb0ee1a0244b3f4c5ed677980f95
+      TOKIO_TAG: tokio-1.53.3
+      TOKIO_PATCH: pick-8435.patch
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,13 +30,13 @@ jobs:
         env:
           GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
         run: ./tools/install_prebuilt.js ld64.lld
-      # Bisect: tokio from git at TOKIO_REV (relabelled 1.53.3, which tokio-vsock
-      # needs; master was 1.53.1 then), patched in by path; Cargo.toml and Cargo.lock are resolved and committed.
+      # Bisect: tokio at the release TOKIO_TAG with TOKIO_PATCH applied (tokio-rs/tokio#8435
+      # reverted or cherry-picked), patched in by path; Cargo.toml and Cargo.lock are resolved and committed.
       - name: Patch tokio at TOKIO_REV
         run: |
           git clone -q --filter=blob:none https://github.com/tokio-rs/tokio ../tokio-src
-          git -C ../tokio-src checkout -q "$TOKIO_REV"
-          perl -0pi -e 's/^version = "1\.53\.\d+"/version = "1.53.3"/m' ../tokio-src/tokio/Cargo.toml
+          git -C ../tokio-src checkout -q "$TOKIO_TAG"
+          git -C ../tokio-src apply "$GITHUB_WORKSPACE/.github/$TOKIO_PATCH"
           grep -m1 '^version' ../tokio-src/tokio/Cargo.toml
           grep -A2 'name = "tokio"$' Cargo.lock
       - run: cargo build --locked -p deno --bin deno

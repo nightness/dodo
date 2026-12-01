@@ -1,0 +1,99 @@
+diff --git a/tokio/src/runtime/io/driver.rs b/tokio/src/runtime/io/driver.rs
+index d5ab7000..c4abf5e1 100644
+--- a/tokio/src/runtime/io/driver.rs
++++ b/tokio/src/runtime/io/driver.rs
+@@ -77,7 +77,7 @@ pub(crate) struct Handle {
+ 
+ #[derive(Debug)]
+ pub(crate) struct ReadyEvent {
+-    pub(super) tick: u16,
++    pub(super) tick: u8,
+     pub(crate) ready: Ready,
+     pub(super) is_shutdown: bool,
+ }
+@@ -102,7 +102,7 @@ pub(super) enum Direction {
+ 
+ pub(super) enum Tick {
+     Set,
+-    Clear(u16),
++    Clear(u8),
+ }
+ 
+ const TOKEN_WAKEUP: mio::Token = mio::Token(0);
+diff --git a/tokio/src/runtime/io/scheduled_io.rs b/tokio/src/runtime/io/scheduled_io.rs
+index 4cc13b0f..664a52d1 100644
+--- a/tokio/src/runtime/io/scheduled_io.rs
++++ b/tokio/src/runtime/io/scheduled_io.rs
+@@ -225,8 +225,8 @@ impl ScheduledIo {
+ 
+             let new_tick = match tick_op {
+                 // Trying to clear readiness with an old event!
+-                Tick::Clear(t) if tick != usize::from(t) => return None,
+-                Tick::Clear(t) => usize::from(t),
++                Tick::Clear(t) if tick as u8 != t => return None,
++                Tick::Clear(t) => t as usize,
+                 Tick::Set => tick.wrapping_add(1) % MAX_TICK,
+             };
+             let ready = Ready::from_usize(READINESS.unpack(curr));
+@@ -304,7 +304,7 @@ impl ScheduledIo {
+         let curr = self.readiness.load(Acquire);
+ 
+         ReadyEvent {
+-            tick: TICK.unpack(curr) as u16,
++            tick: TICK.unpack(curr) as u8,
+             ready: interest.mask() & Ready::from_usize(READINESS.unpack(curr)),
+             is_shutdown: SHUTDOWN.unpack(curr) != 0,
+         }
+@@ -347,7 +347,7 @@ impl ScheduledIo {
+             let is_shutdown = SHUTDOWN.unpack(curr) != 0;
+             if is_shutdown {
+                 Poll::Ready(ReadyEvent {
+-                    tick: TICK.unpack(curr) as u16,
++                    tick: TICK.unpack(curr) as u8,
+                     ready: direction.mask(),
+                     is_shutdown,
+                 })
+@@ -355,14 +355,14 @@ impl ScheduledIo {
+                 Poll::Pending
+             } else {
+                 Poll::Ready(ReadyEvent {
+-                    tick: TICK.unpack(curr) as u16,
++                    tick: TICK.unpack(curr) as u8,
+                     ready,
+                     is_shutdown,
+                 })
+             }
+         } else {
+             Poll::Ready(ReadyEvent {
+-                tick: TICK.unpack(curr) as u16,
++                tick: TICK.unpack(curr) as u8,
+                 ready,
+                 is_shutdown,
+             })
+@@ -467,7 +467,7 @@ impl Future for Readiness<'_> {
+ 
+                     if !ready.is_empty() || is_shutdown {
+                         // Currently ready!
+-                        let tick = TICK.unpack(curr) as u16;
++                        let tick = TICK.unpack(curr) as u8;
+                         *state = State::Done;
+                         return Poll::Ready(ReadyEvent {
+                             tick,
+@@ -491,7 +491,7 @@ impl Future for Readiness<'_> {
+ 
+                     if !ready.is_empty() || is_shutdown {
+                         // Currently ready!
+-                        let tick = TICK.unpack(curr) as u16;
++                        let tick = TICK.unpack(curr) as u8;
+                         *state = State::Done;
+                         return Poll::Ready(ReadyEvent {
+                             tick,
+@@ -554,7 +554,7 @@ impl Future for Readiness<'_> {
+                     // The returned tick might be newer than the event
+                     // which notified our waker. This is ok because the future
+                     // still didn't return `Poll::Ready`.
+-                    let tick = TICK.unpack(curr) as u16;
++                    let tick = TICK.unpack(curr) as u8;
+ 
+                     // Safety: We don't need to acquire the lock here because
+                     //   1. `State::Done`` means `waiter` is no longer shared,

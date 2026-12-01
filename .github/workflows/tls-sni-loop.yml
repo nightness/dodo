@@ -3,7 +3,7 @@
 name: tls-sni-loop
 on:
   push:
-    branches: [wip/bisect-revert, wip/bisect-pick]
+    branches: [wip/bisect2-revert8435]
 jobs:
   loop:
     strategy:
@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 150
     env:
       TOKIO_TAG: tokio-1.54.1
-      TOKIO_PATCH: revert-8435.patch
+      TOKIO_PATCH: revert-8435-all.patch
     steps:
       - uses: actions/checkout@v4
         with:

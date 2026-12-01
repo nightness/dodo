@@ -13,7 +13,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     env:
-      TOKIO_REV: af8544af39f1bb0ee1a0244b3f4c5ed677980f95
+      TOKIO_REV: 4fcaed994cef343d9a60fefab1aaf826259f6c1f
     steps:
       - uses: actions/checkout@v4
         with:

@@ -30,7 +30,7 @@ jobs:
           GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
         run: ./tools/install_prebuilt.js ld64.lld
       # Bisect: tokio from git at TOKIO_REV (relabelled 1.53.3, which tokio-vsock
-      # needs; master was 1.53.1 then), patched in by path.
+      # needs; master was 1.53.1 then), patched in by path; Cargo.toml and Cargo.lock are resolved and committed.
       - name: Patch tokio at TOKIO_REV
         run: |
           git clone -q --filter=blob:none https://github.com/tokio-rs/tokio ../tokio-src
@@ -38,9 +38,8 @@ jobs:
           perl -0pi -e 's/^version = "1\.53\.\d+"/version = "1.53.3"/m' ../tokio-src/tokio/Cargo.toml
           grep -m1 '^version' ../tokio-src/tokio/Cargo.toml
           printf '\n[patch.crates-io]\ntokio = { path = "../tokio-src/tokio" }\n' >> Cargo.toml
-          cargo update -p tokio@1.54.1 --precise 1.53.3
           grep -A2 'name = "tokio"$' Cargo.lock
-      - run: cargo build -p deno --bin deno
+      - run: cargo build --locked -p deno --bin deno
       - name: Loop tls_sni_test (concurrency 1 and 4)
         run: |
           set +e

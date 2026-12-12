@@ -17,8 +17,7 @@
 
 use std::fmt;
 
-use shared::error::*;
-
+use crate::error::*;
 use crate::message::*;
 
 /// Attributes is list of message attributes.

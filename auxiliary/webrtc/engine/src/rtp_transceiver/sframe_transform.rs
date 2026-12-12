@@ -66,9 +66,9 @@ use bytes::Bytes;
 use bytes::BytesMut;
 use rtp::codec::dependency_descriptor::FrameDependencyTemplate;
 use rtp::codec::svc::ScalabilityMode;
-use shared::error::Error;
-use shared::error::Result;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::sframe::CipherSuite;
 use crate::sframe::ErrorKind;
 use crate::sframe::SFrameContext;
@@ -86,6 +86,7 @@ pub enum RTCSFrameType {
 
 /// `SFrameTransformErrorEventType`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RTCSFrameTransformErrorType {
   /// "authentication": the authentication tag did not validate.
   Authentication,
@@ -106,7 +107,7 @@ pub struct RTCSFrameTransformError {
 }
 
 fn sframe_error(error: crate::sframe::Error) -> Error {
-  Error::Other(format!("sframe: {error}"))
+  Error::SFrame(error)
 }
 
 /// A codec whose access units hold several spatial layers, each a frame of its own.
@@ -385,7 +386,7 @@ fn several_layers(count: usize) -> Error {
   ))
 }
 
-fn unreadable(error: Error) -> Error {
+fn unreadable(error: impl std::fmt::Display) -> Error {
   Error::TypeError(format!("the frame is not of the declared codec: {error}"))
 }
 
@@ -400,7 +401,9 @@ fn unreadable(error: Error) -> Error {
 pub fn join_layer_frames(mime_type: &str, layers: &[Bytes]) -> Result<Bytes> {
   match (LayeredCodec::from_mime_type(mime_type), layers) {
     (_, []) => Err(Error::TypeError("no layer to join".to_owned())),
-    (Some(LayeredCodec::Vp9), _) => rtp::codec::vp9::join_superframe(layers),
+    (Some(LayeredCodec::Vp9), _) => {
+      Ok(rtp::codec::vp9::join_superframe(layers)?)
+    }
     (Some(LayeredCodec::Av1), _) => {
       let mut unit =
         BytesMut::with_capacity(layers.iter().map(Bytes::len).sum());
@@ -469,7 +472,7 @@ impl RTCRtpSFrameDecryptor {
             RTCSFrameTransformErrorType::Authentication
           }
           ErrorKind::KeyId => RTCSFrameTransformErrorType::KeyId,
-          ErrorKind::Syntax => RTCSFrameTransformErrorType::Syntax,
+          ErrorKind::Syntax | _ => RTCSFrameTransformErrorType::Syntax,
         },
         key_id: error.key_id(),
       })

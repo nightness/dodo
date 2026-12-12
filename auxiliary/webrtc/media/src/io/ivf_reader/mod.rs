@@ -9,9 +9,9 @@ use std::io::Read;
 use byteorder::LittleEndian;
 use byteorder::ReadBytesExt;
 use bytes::BytesMut;
-use shared::error::Error;
-use shared::error::Result;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::io::ResetFn;
 
 /// The four-byte signature every IVF file starts with.

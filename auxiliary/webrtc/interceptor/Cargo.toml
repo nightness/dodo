@@ -18,6 +18,7 @@ rtcp = { path = "../rtcp", package = "dodo_webrtc_rtcp" }
 rtp = { path = "../rtp", package = "dodo_webrtc_rtp" }
 sansio = { version = "1" }
 shared = { path = "../shared", package = "dodo_webrtc_shared", default-features = false, features = [] }
+thiserror = { version = "2.0.18" }
 
 [lints.rust]
 unexpected_cfgs = "allow"

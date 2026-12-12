@@ -24,13 +24,13 @@ use shared::EcnCodepoint;
 use shared::TransportContext;
 use shared::TransportMessage;
 use shared::TransportProtocol;
-use shared::error::Error;
-use shared::error::Result;
 
 use crate::config::HandshakeConfig;
 use crate::conn::DTLSConn;
 use crate::cookie::ClientHelloPrefix;
 use crate::cookie::CookieSecrets;
+use crate::error::Error;
+use crate::error::Result;
 use crate::state::State;
 
 /// What [`Endpoint::datagram_too_big`] made of a report that a datagram was too big for the
@@ -285,7 +285,7 @@ impl Endpoint {
   /// "SHOULD be erased as soon as possible"; and, the labels being known, each inner value
   /// "as soon as it is known that it will not be needed again"). From then on
   /// [`State::export_keying_material`] fails with
-  /// [`shared::error::Error::ExporterSecretForgotten`]. The
+  /// [`crate::error::Error::ExporterSecretForgotten`]. The
   /// `rtci` peer connection calls it right after it exports the DTLS-SRTP keys, its only
   /// export. `false` when there is no such association. Nothing for DTLS 1.2.
   pub fn forget_exporter_secret(&mut self, remote: SocketAddr) -> bool {
@@ -780,7 +780,7 @@ impl Endpoint {
           // Answered with a HelloRetryRequest and forgotten: the cookie carries
           // what the second ClientHello has to be continued from.
           let Some(secret) = secrets.first() else {
-            return Err(Error::Crypto("no cookie secret".to_owned()));
+            return Err(Error::MissingCookieSecret);
           };
           let (retry, _) = hello_retry_request(
             provider.as_ref(),
@@ -1599,6 +1599,8 @@ mod tests {
   use super::*;
   use crate::cipher_suite::CipherSuiteId;
   use crate::config::ConfigBuilder;
+  #[cfg(feature = "crypto-ring")]
+  use crate::conn::DEFAULT_MAXIMUM_RETRANSMIT_NUMBER;
   use crate::crypto::Certificate;
 
   fn client_addr() -> SocketAddr {
@@ -1837,8 +1839,7 @@ mod tests {
 
   #[test]
   fn failing_random_provider_aborts_client_hello_cleanly() -> Result<()> {
-    let base = crypto::default_provider()
-      .map_err(|error| Error::Crypto(error.to_string()))?;
+    let base = crypto::default_provider().map_err(Error::Crypto)?;
     let provider: Arc<dyn RTCCryptoProvider> =
       Arc::new(FailingRandomProvider { provider: base });
     let config = config(

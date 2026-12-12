@@ -9,12 +9,12 @@ use std::fmt;
 
 use bytes::Buf;
 use bytes::BufMut;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::header::*;
 use crate::packet::*;
 use crate::util::*;
@@ -160,12 +160,16 @@ macro_rules! tst_packet {
         }
 
         impl Marshal for $name {
+    type Error = crate::Error;
+
             fn marshal_to(&self, buf: &mut [u8]) -> Result<usize> {
                 marshal_tst(buf, $format, self.raw_size(), self.sender_ssrc, &self.entries)
             }
         }
 
         impl Unmarshal for $name {
+    type Error = crate::Error;
+
             fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
             where
                 Self: Sized,

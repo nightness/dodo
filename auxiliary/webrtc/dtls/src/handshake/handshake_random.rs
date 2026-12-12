@@ -96,13 +96,13 @@ impl HandshakeRandom {
   pub fn populate(
     &mut self,
     random: &dyn crypto::RTCRandom,
-  ) -> shared::error::Result<()> {
+  ) -> crate::error::Result<()> {
     // Wall-clock time (RFC 5246 section 7.4.1.2); a test's fixed clock under a deterministic
     // source (`shared::random::Deterministic`).
     self.gmt_unix_time = shared::time::wall_clock_now();
     random
       .fill(&mut self.random_bytes)
-      .map_err(|error| shared::error::Error::Crypto(error.to_string()))?;
+      .map_err(crate::error::Error::Crypto)?;
     Ok(())
   }
 }

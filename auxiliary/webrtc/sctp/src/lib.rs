@@ -98,6 +98,11 @@ pub use crate::endpoint::ConnectError;
 pub use crate::endpoint::DatagramEvent;
 pub use crate::endpoint::Endpoint;
 
+/// Typed errors for SCTP protocol operations.
+pub mod error;
+pub use crate::error::Error;
+pub use crate::error::Result;
+
 mod packet;
 
 mod shared;

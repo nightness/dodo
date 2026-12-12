@@ -56,9 +56,9 @@ use handshake_message_new_session_ticket::*;
 use handshake_message_server_hello::*;
 use handshake_message_server_hello_done::*;
 use handshake_message_server_key_exchange::*;
-use shared::error::*;
 
 use super::content::*;
+use crate::error::*;
 
 /// ## Specifications
 ///

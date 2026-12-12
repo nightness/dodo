@@ -39,13 +39,13 @@ use rtcp::extended_report::reported_sequence_numbers;
 use sansio::Protocol;
 use sequence::SequenceExtender;
 use shared::TransportContext;
-use shared::error::Error;
 use shared::marshal::MarshalSize;
 
 use crate::AttributedPacket;
 use crate::Interceptor;
 use crate::Packet;
 use crate::TaggedPacket;
+use crate::error::Error;
 use crate::jitterbuffer::discards::JitterBufferDiscards;
 use crate::rfc8888::sender::random_ssrc;
 use crate::rtcp_session::RtcpSessionEvent;

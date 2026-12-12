@@ -1,8 +1,8 @@
 use std::fmt;
 
-use shared::error::Result;
 use stun::attributes::*;
 use stun::checks::*;
+use stun::error::Result;
 use stun::message::*;
 
 use super::*;

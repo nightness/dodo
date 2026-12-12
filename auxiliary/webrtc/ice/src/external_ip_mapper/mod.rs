@@ -17,9 +17,8 @@
 use std::collections::HashMap;
 use std::net::IpAddr;
 
-use shared::error::*;
-
 use crate::candidate::CandidateType;
+use crate::error::*;
 
 pub(crate) fn validate_ip_string(ip_str: &str) -> Result<IpAddr> {
   ip_str

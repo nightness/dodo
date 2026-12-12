@@ -3,12 +3,12 @@
 use std::sync::Arc;
 
 use bytes::Bytes;
-use shared::error::Result;
 
 use super::DependencyDescriptor;
 use super::FrameDependencyStructure;
 use super::FrameDependencyTemplate;
 use super::invalid;
+use crate::error::Result;
 
 /// The send side of the Dependency Descriptor for one RTP stream (AV1 RTP specification A.4,
 /// A.8.3).

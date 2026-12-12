@@ -31,7 +31,6 @@ use std::time::Instant;
 
 use sansio::Protocol;
 use shared::TransportContext;
-use shared::error::Error;
 
 use crate::Attribute;
 use crate::AttributedPacket;
@@ -39,6 +38,7 @@ use crate::Interceptor;
 use crate::Packet;
 use crate::TaggedPacket;
 use crate::enqueue;
+use crate::error::Error;
 use crate::stream_info::StreamInfo;
 
 /// Names the RTP session (the transport) a packet belongs to. Carried as an

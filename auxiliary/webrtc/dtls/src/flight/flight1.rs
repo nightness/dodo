@@ -1,7 +1,5 @@
 use std::fmt;
 
-use shared::error::Error;
-
 use super::flight3::*;
 use super::*;
 use crate::cipher_suite::CipherSuiteId;
@@ -9,6 +7,7 @@ use crate::compression_methods::*;
 use crate::config::*;
 use crate::conn::*;
 use crate::content::*;
+use crate::error::Error;
 use crate::extension::extension_server_name::*;
 use crate::extension::extension_supported_elliptic_curves::*;
 use crate::extension::extension_supported_point_formats::*;
@@ -320,7 +319,7 @@ pub(crate) fn bind_client_hello(
   cfg: &HandshakeConfig,
   offer: Option<&crate::dtls13::hello::ClientOffer>,
   client_hello: &mut HandshakeMessageClientHello,
-) -> shared::error::Result<()> {
+) -> crate::error::Result<()> {
   let Some(offer) = offer.filter(|offer| !offer.psks.is_empty()) else {
     return Ok(());
   };

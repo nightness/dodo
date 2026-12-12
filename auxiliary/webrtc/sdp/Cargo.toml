@@ -12,6 +12,7 @@ path = "src/lib.rs"
 [dependencies]
 rand = { version = "0.10.1" }
 shared = { path = "../shared", package = "dodo_webrtc_shared", default-features = false, features = [] }
+thiserror = { version = "2.0.18" }
 url = { version = "2.5.0" }
 
 [lints.rust]

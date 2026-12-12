@@ -15,8 +15,6 @@ use crypto::RTCCryptoProvider;
 use crypto::SecretVec;
 use log::debug;
 use log::warn;
-use shared::error::Error;
-use shared::error::Result;
 use shared::replay_detector::ReplayDetector;
 use shared::replay_detector::SlidingWindowDetector;
 
@@ -33,6 +31,8 @@ use crate::conn::FALLBACK_HANDSHAKE_MTU;
 use crate::conn::MAX_PRE_HANDSHAKE_APPLICATION_DATA_BYTES;
 use crate::conn::MAX_PRE_HANDSHAKE_APPLICATION_DATA_PACKETS;
 use crate::conn::RETRANSMITS_BEFORE_MTU_BACKOFF;
+use crate::error::Error;
+use crate::error::Result;
 use crate::extension::extension_use_srtp::SrtpProtectionProfile;
 use crate::signature_hash_algorithm::SignatureHashAlgorithm;
 
@@ -2492,7 +2492,7 @@ impl Conn13 {
     {
       return Err(refuse(
         alert::UNEXPECTED_MESSAGE,
-        Error::Other("an empty Handshake or Alert record".to_owned()),
+        Error::EmptyHandshakeOrAlertRecord,
       ));
     }
     match content_type {
@@ -2550,9 +2550,7 @@ impl Conn13 {
           if cold.early_data_received > cold.early_data_limit {
             return Err(refuse(
               alert::UNEXPECTED_MESSAGE,
-              Error::Other(
-                "more 0-RTT data than max_early_data_size".to_owned(),
-              ),
+              Error::EarlyDataExceedsMaxSize,
             ));
           }
           cold.early_data.push_back(BytesMut::from(&record[..]));
@@ -2954,7 +2952,7 @@ impl Conn13 {
       if first.epoch != 0 {
         return Err(refuse(
           alert::UNEXPECTED_MESSAGE,
-          Error::Other("a handshake message spans a key change".to_owned()),
+          Error::HandshakeSpansKeyChange,
         ));
       }
       readings.clear();
@@ -3352,9 +3350,7 @@ impl Conn13 {
       return Err(Error::ErrConnClosed);
     }
     if self.key_update_outstanding() {
-      return Err(Error::Other(
-        "a KeyUpdate is waiting for its acknowledgement".to_owned(),
-      ));
+      return Err(Error::KeyUpdateInProgress);
     }
     if self.send_epoch() >= MAX_SEND_EPOCH {
       return Err(Error::ErrSequenceNumberOverflow);
@@ -3453,23 +3449,19 @@ impl Conn13 {
     // NewConnectionId at a time.
     let local_cid_len = self.local_connection_id().len();
     if !self.connection_ids_negotiated || local_cid_len == 0 {
-      return Err(Error::Other("no connection id was negotiated".to_owned()));
+      return Err(Error::ConnectionIdNotNegotiated);
     }
     if self
       .post_handshake_flights()
       .iter()
       .any(|flight| flight.kind == FlightKind::NewConnectionId)
     {
-      return Err(Error::Other(
-        "a NewConnectionId is waiting for its acknowledgement".to_owned(),
-      ));
+      return Err(Error::NewConnectionIdInProgress);
     }
     // The length of a connection id is not in a record, so every id this side hands out
     // has the length of the first.
     if connection_ids.iter().any(|id| id.len() != local_cid_len) {
-      return Err(Error::Other(
-        "connection ids of one association have one length".to_owned(),
-      ));
+      return Err(Error::ConnectionIdLengthMismatch);
     }
     let usage = if immediate { CID_IMMEDIATE } else { CID_SPARE };
     let body = new_connection_id(&connection_ids, usage);
@@ -3504,12 +3496,10 @@ impl Conn13 {
     // Not when this side sends an empty connection id, and one request at a time.
     if !self.connection_ids_negotiated || self.remote_connection_id().is_empty()
     {
-      return Err(Error::Other("no connection id was negotiated".to_owned()));
+      return Err(Error::ConnectionIdNotNegotiated);
     }
     if self.connection_id_request_outstanding {
-      return Err(Error::Other(
-        "a RequestConnectionId is still unfulfilled".to_owned(),
-      ));
+      return Err(Error::ConnectionIdRequestInProgress);
     }
     self.connection_id_request_outstanding = true;
     self.send_post_handshake(
@@ -3598,10 +3588,7 @@ impl Conn13 {
         if self.read.iter().any(|read| read.epoch > self.message_epoch) {
           return Err(refuse(
             alert::UNEXPECTED_MESSAGE,
-            Error::Other(
-              "a KeyUpdate under old keys after a KeyUpdate announced new ones"
-                .to_owned(),
-            ),
+            Error::KeyUpdateUnderOldKeys,
           ));
         }
         self.awaiting_peer_key_update = false;
@@ -3637,9 +3624,7 @@ impl Conn13 {
             None => {
               return Err(refuse(
                 alert::ILLEGAL_PARAMETER,
-                Error::Other(
-                  "cid_immediate without a connection id".to_owned(),
-                ),
+                Error::ImmediateConnectionIdEmpty,
               ));
             }
           }
@@ -3663,7 +3648,7 @@ impl Conn13 {
         if self.connection_id_requests_received > MAX_CONNECTION_ID_REQUESTS {
           return Err(refuse(
             alert::TOO_MANY_CIDS_REQUESTED,
-            Error::Other("too many RequestConnectionId messages".to_owned()),
+            Error::TooManyConnectionIdRequests,
           ));
         }
         // As many as asked for, up to what this side cares to track; none when a
@@ -3676,9 +3661,7 @@ impl Conn13 {
             .provider
             .random()
             .fill(&mut connection_id)
-            .map_err(|err| {
-              refuse(alert::INTERNAL_ERROR, Error::Crypto(err.to_string()))
-            })?;
+            .map_err(|err| refuse(alert::INTERNAL_ERROR, Error::Crypto(err)))?;
           connection_ids.push(connection_id);
         }
         let _ = self.send_new_connection_id(connection_ids, false);

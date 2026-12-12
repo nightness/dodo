@@ -2,9 +2,9 @@ use std::fmt;
 
 use serde::Deserialize;
 use serde::Serialize;
-use shared::error::Error;
-use shared::error::Result;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::peer_connection::configuration::UNSPECIFIED_STR;
 use crate::peer_connection::configuration::media_engine::*;
 use crate::rtp_transceiver::PayloadType;
@@ -202,9 +202,7 @@ impl RTCRtpCodec {
         }
         Ok(packet.with_deinterleaving(buffer))
       }
-      other => Err(Error::Other(format!(
-        "H.264 packetization-mode is 0, 1 or 2, not {other}"
-      ))),
+      other => Err(Error::UnsupportedH264PacketizationMode(other)),
     }
   }
 
@@ -224,10 +222,9 @@ impl RTCRtpCodec {
     }
     let tx_mode = fmtp_value(&self.sdp_fmtp_line, "tx-mode");
     if tx_mode.is_some_and(|mode| !mode.eq_ignore_ascii_case("SRST")) {
-      return Err(Error::Other(format!(
-        "H.265 tx-mode {} is not supported, only SRST",
-        tx_mode.unwrap_or_default()
-      )));
+      return Err(Error::UnsupportedH265TxMode(
+        tx_mode.unwrap_or_default().to_owned(),
+      ));
     }
     let mut packet = rtp::codec::h265::H265Packet::default();
     let max_don_diff =
@@ -290,7 +287,10 @@ impl RTCRtpCodec {
       {
         let nal_unit = base64::engine::general_purpose::STANDARD
           .decode(set)
-          .map_err(|e| Error::Other(format!("{key}: {e}")))?;
+          .map_err(|source| Error::InvalidFmtpParameter {
+            key: (*key).to_owned(),
+            source,
+          })?;
         sets.push(bytes::Bytes::from(nal_unit));
       }
     }

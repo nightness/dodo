@@ -55,8 +55,7 @@ impl HandshakeMessageCertificateRequest {
       2 * self.signature_hash_algorithms.len() as u16,
     )?;
     for v in &self.signature_hash_algorithms {
-      writer.write_u8(v.hash as u8)?;
-      writer.write_u8(v.signature as u8)?;
+      writer.write_u16::<BigEndian>(v.scheme_code())?;
     }
 
     writer.write_all(&[0x00, 0x00])?; // Distinguished Names Length
@@ -92,11 +91,9 @@ impl HandshakeMessageCertificateRequest {
 
     let mut signature_hash_algorithms = vec![];
     for _ in 0..signature_hash_algorithms_length / 2 {
-      let hash = reader.read_u8()?.into();
-      let signature = reader.read_u8()?.into();
-
+      let code = reader.read_u16::<BigEndian>()?;
       signature_hash_algorithms
-        .push(SignatureHashAlgorithm { hash, signature });
+        .push(SignatureHashAlgorithm::from_scheme_code(code));
     }
 
     // DistinguishedName certificate_authorities<0..2^16-1>, each opaque<1..2^16-1>. This

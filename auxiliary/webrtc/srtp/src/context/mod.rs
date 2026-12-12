@@ -37,14 +37,14 @@ type FastU32Map<V> = HashMap<u32, V, BuildHasherDefault<FastU32Hasher>>;
 
 use crypto::RTCCrypto;
 use crypto::RTCCryptoProvider;
-use shared::error::Error;
-use shared::error::Result;
 use shared::replay_detector::*;
 
 use crate::cipher::cipher_aead_aes_gcm::*;
 use crate::cipher::cipher_aes_cm_hmac_sha1::*;
 use crate::cipher::*;
 use crate::cryptex::Cryptex;
+use crate::error::Error;
+use crate::error::Result;
 use crate::header_extension::EncryptedHeaderExtensions;
 use crate::keying::*;
 use crate::option::*;
@@ -624,25 +624,21 @@ impl Context {
   ) -> Result<()> {
     let (Some(mki_len), Some(provider)) = (self.mki_len, self.provider.clone())
     else {
-      return Err(Error::Other(
-        "this SRTP context uses no MKI: it has one master key".to_owned(),
-      ));
+      return Err(Error::MkiNotEnabled);
     };
     if mki.len() != mki_len {
-      return Err(Error::Other(format!(
-        "MKI of {} octets in a context whose MKIs have {mki_len}",
-        mki.len()
-      )));
+      return Err(Error::MkiLengthMismatch {
+        expected: mki_len,
+        actual: mki.len(),
+      });
     }
     if self.keys.iter().any(|key| key.mki == mki) {
-      return Err(Error::Other(
-        "the MKI already names a master key".to_owned(),
-      ));
+      return Err(Error::DuplicateMki);
     }
     if self.keys.len() >= MAX_MASTER_KEYS {
-      return Err(Error::Other(format!(
-        "the SRTP context already holds {MAX_MASTER_KEYS} master keys"
-      )));
+      return Err(Error::TooManyMasterKeys {
+        max: MAX_MASTER_KEYS,
+      });
     }
     let cipher = new_cipher(
       self.profile,
@@ -667,9 +663,7 @@ impl Context {
   pub fn remove_master_key(&mut self, mki: &[u8]) -> Result<()> {
     let at = self.key_by_mki(mki)?;
     if at == self.sending_key {
-      return Err(Error::Other(
-        "the master key in use for sending cannot be removed".to_owned(),
-      ));
+      return Err(Error::CannotRemoveActiveSendingKey);
     }
     self.keys.remove(at);
     if self.sending_key > at {
@@ -706,15 +700,13 @@ impl Context {
 
   fn key_by_mki(&self, mki: &[u8]) -> Result<usize> {
     if self.mki_len.is_none() {
-      return Err(Error::Other(
-        "this SRTP context uses no MKI: it has one master key".to_owned(),
-      ));
+      return Err(Error::MkiNotEnabled);
     }
     self
       .keys
       .iter()
       .position(|key| key.mki == mki)
-      .ok_or_else(|| Error::Other("no master key has this MKI".to_owned()))
+      .ok_or(Error::UnknownMki)
   }
 
   /// The length of the MKI field of this context's packets; zero without an MKI.
@@ -742,9 +734,7 @@ impl Context {
       .keys
       .iter()
       .position(|key| key.mki == mki)
-      .ok_or_else(|| {
-        Error::Other("SRTP packet carries an unknown MKI".to_owned())
-      })
+      .ok_or(Error::PacketUnknownMki)
   }
 
   /// Refuses a packet for a master key that reached its lifetime (RFC 3711 section 9.2), and
@@ -923,10 +913,10 @@ impl MasterKey {
 
 fn check_mki(mki: &[u8]) -> Result<()> {
   if mki.is_empty() || mki.len() > MAX_MKI_LEN {
-    return Err(Error::Other(format!(
-      "an MKI has 1 to {MAX_MKI_LEN} octets, not {}",
-      mki.len()
-    )));
+    return Err(Error::InvalidMkiLength {
+      actual: mki.len(),
+      max: MAX_MKI_LEN,
+    });
   }
   Ok(())
 }

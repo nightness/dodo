@@ -5,8 +5,8 @@ use byteorder::LittleEndian;
 use byteorder::WriteBytesExt;
 use bytes::Bytes;
 use rtp::packetizer::Depacketizer;
-use shared::error::Result;
 
+use crate::error::Result;
 use crate::io::Writer;
 use crate::io::ogg_reader::*;
 

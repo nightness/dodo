@@ -2,10 +2,10 @@
 //! Reference: <https://aomediacodec.github.io/av1-spec/#obu-syntax>
 
 use bytes::Bytes;
-use shared::error::Error;
-use shared::error::Result;
 
 use crate::codec::av1::leb128::read_leb128;
+use crate::error::Error;
+use crate::error::Result;
 
 pub const OBU_HAS_EXTENSION_BIT: u8 = 0b0000_0100;
 pub const OBU_HAS_SIZE_BIT: u8 = 0b0000_0010;
@@ -92,9 +92,7 @@ pub fn parse_obus(payload: &Bytes) -> Result<Vec<Obu>> {
     // unit, and "each RTP packet MUST NOT contain OBUs that belong to different temporal
     // units" (AV1 RTP 5): one call packetizes one unit, with one RTP timestamp.
     if obu_type == OBU_TYPE_TEMPORAL_DELIMITER && !obus.is_empty() {
-      return Err(Error::Other(
-        "AV1 payloader: more than one temporal unit in one call".to_owned(),
-      ));
+      return Err(Error::Av1MultipleTemporalUnits);
     }
     if !should_ignore_obu_type(obu_type) {
       obus.push(Obu {

@@ -21,7 +21,7 @@
 //!
 //! A plain `turn:` server over UDP (`turn:...?transport=udp`, the default transport) is run
 //! the same way on the application's socket unless the application gathers its relayed
-//! candidates itself (`SettingEngineBuilder::with_relay_gathering`): from each transport's
+//! candidates itself (`TurnSettings::with_relay_gathering`): from each transport's
 //! first UDP host candidate's base of the server's family, the engine sends the Allocate
 //! through `poll_write` and takes the server's answers out of `handle_read` (by the
 //! transactions it has open, and Data indications and ChannelData on its allocation). The
@@ -142,7 +142,7 @@ pub(crate) struct UdpAttempt {
 }
 
 /// Who gathers relayed candidates from `turn:` servers over UDP. See
-/// `SettingEngineBuilder::with_relay_gathering`.
+/// `TurnSettings::with_relay_gathering`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum RelayGathering {
@@ -529,19 +529,24 @@ const MAX_CACHED_CREDENTIALS: usize = 16;
 impl EngineTurn {
   /// The links of the `turn:...?transport=tcp` and `turns:` URLs among `urls`; TLS prefers
   /// SecP384r1MLKEM1024 with `prefer_post_quantum_1024`
-  /// (`SettingEngineBuilder::with_prefer_post_quantum_1024`) and takes nothing but a hybrid
+  /// (`DtlsSettings::with_prefer_post_quantum_1024`) and takes nothing but a hybrid
   /// post-quantum key exchange with `require_post_quantum`
-  /// (`SettingEngineBuilder::with_require_post_quantum_key_exchange`).
+  /// (`DtlsSettings::with_require_post_quantum_key_exchange`).
   pub(crate) fn new(
     urls: &[Url],
     enabled: bool,
     tls: TurnTlsConfig,
     prefer_post_quantum_1024: bool,
     require_post_quantum: bool,
+    cnsa_2_0: bool,
   ) -> Self {
     let servers = ServersInForce::new(turn_servers(urls));
     let tls_config = tls
-      .client_config_with(prefer_post_quantum_1024, require_post_quantum)
+      .client_config_for_policy(
+        prefer_post_quantum_1024,
+        require_post_quantum,
+        cnsa_2_0,
+      )
       .ok()
       .flatten();
     Self {
@@ -1828,18 +1833,20 @@ impl RTCPeerConnection {
       rto_in_ms: 0,
       allocation_refresh_interval_cap: self
         .setting_engine
-        .turn_allocation_refresh_interval_cap,
+        .turn
+        .allocation_refresh_interval_cap,
       software: self.setting_engine.turn_software(),
       // RFC 8656 section 21.1.6: over TCP, not over TLS.
       username_anonymity_required: self
         .setting_engine
-        .turn_username_identifies_user
+        .turn
+        .username_identifies_user
         && !link.tls(),
       ..Default::default()
     };
     let tcp = link.relay_tcp;
-    let resends = self.setting_engine.stun_server_error_resends;
-    let unauthenticated = self.setting_engine.turn_unauthenticated_allocations;
+    let resends = self.setting_engine.ice.stun_server_error_resends;
+    let unauthenticated = self.setting_engine.turn.unauthenticated_allocations;
     let engine_turn = &inner.turn;
     let made =
       turn::client::Client::new(config, provider).and_then(|mut client| {
@@ -2424,9 +2431,7 @@ impl RTCPeerConnection {
               debug!("TURN allocation on {} timed out", link.url);
               refused.push((
                 index,
-                turn::client::RequestError::Failed(
-                  shared::error::Error::ErrTimeout,
-                ),
+                turn::client::RequestError::Failed(turn::Error::ErrTimeout),
               ));
             }
             turn::client::Event::AllocationLost(_, err) => {
@@ -2743,6 +2748,7 @@ impl RTCPeerConnection {
         ..Default::default()
       }
       .new_candidate_relay()
+      .map_err(crate::Error::from)
       .and_then(|mut c| {
         if let Some(tcp_type) = tcp_type {
           c.set_tcp_type(tcp_type);
@@ -2823,7 +2829,7 @@ impl RTCPeerConnection {
     }
     match sent {
       Ok(()) => {}
-      Err(shared::error::Error::ErrNoPermission) => {
+      Err(turn::Error::ErrNoPermission) => {
         let first = !link.held.contains_key(&peer.ip());
         let held = link.held.entry(peer.ip()).or_default();
         if held.len() < MAX_HELD_PER_PEER {
@@ -3864,11 +3870,14 @@ impl RTCPeerConnection {
         dtls::config::ExtendedMasterSecretType::Request,
       )
       .with_prefer_post_quantum_1024(
-        self.setting_engine.prefer_post_quantum_1024,
+        self.setting_engine.dtls.prefer_post_quantum_1024,
       )
       .with_require_post_quantum_key_exchange(
-        self.setting_engine.require_post_quantum_key_exchange,
+        self.setting_engine.dtls.require_post_quantum_key_exchange,
       );
+    if let Some(policy) = self.setting_engine.dtls.cnsa_2_0 {
+      builder = builder.with_cnsa_2_0(policy);
+    }
     if let Some(verifier) = &tls.verifier {
       builder = builder.with_server_cert_verifier(verifier.clone());
     } else if let Some(roots) = &tls.roots {
@@ -4149,13 +4158,14 @@ impl RTCPeerConnection {
       rto_in_ms: u64::try_from(gathering_rto.as_millis()).unwrap_or(u64::MAX),
       allocation_refresh_interval_cap: self
         .setting_engine
-        .turn_allocation_refresh_interval_cap,
+        .turn
+        .allocation_refresh_interval_cap,
       software: self.setting_engine.turn_software(),
       // Over DTLS: RFC 8656 section 21.1.6 is met by the association.
       ..Default::default()
     };
-    let resends = self.setting_engine.stun_server_error_resends;
-    let unauthenticated = self.setting_engine.turn_unauthenticated_allocations;
+    let resends = self.setting_engine.ice.stun_server_error_resends;
+    let unauthenticated = self.setting_engine.turn.unauthenticated_allocations;
     let engine_turn = &inner.turn;
     let made =
       turn::client::Client::new(config, provider).and_then(|mut client| {
@@ -4323,7 +4333,7 @@ impl RTCPeerConnection {
         r.done = true;
       }
     }
-    let delay = self.setting_engine.turn_reallocation_delay;
+    let delay = self.setting_engine.turn.reallocation_delay;
     inner.turn.freed.retain(|(_, _, at)| now < *at);
     let mut ended = false;
     let mut i = 0;
@@ -4497,11 +4507,13 @@ impl RTCPeerConnection {
       rto_in_ms: u64::try_from(gathering_rto.as_millis()).unwrap_or(u64::MAX),
       allocation_refresh_interval_cap: self
         .setting_engine
-        .turn_allocation_refresh_interval_cap,
+        .turn
+        .allocation_refresh_interval_cap,
       software: self.setting_engine.turn_software(),
       username_anonymity_required: self
         .setting_engine
-        .turn_username_identifies_user,
+        .turn
+        .username_identifies_user,
       ..Default::default()
     };
     // The 5-tuple's previous allocation is still being deleted: the Allocate waits for
@@ -4509,8 +4521,8 @@ impl RTCPeerConnection {
     let sent = !inner.turn.five_tuple_in_release(base, addr, now)
       && !inner.turn.five_tuple_held(base, addr);
     let options = inner.turn.allocate_options(transport);
-    let resends = self.setting_engine.stun_server_error_resends;
-    let unauthenticated = self.setting_engine.turn_unauthenticated_allocations;
+    let resends = self.setting_engine.ice.stun_server_error_resends;
+    let unauthenticated = self.setting_engine.turn.unauthenticated_allocations;
     let engine_turn = &inner.turn;
     let mut client =
       match turn::client::Client::new(config, provider).and_then(|mut c| {
@@ -4966,8 +4978,14 @@ mod tests {
     .iter()
     .map(|u| Url::parse_url(u).unwrap())
     .collect();
-    let mut turn =
-      EngineTurn::new(&urls, true, TurnTlsConfig::default(), false, false);
+    let mut turn = EngineTurn::new(
+      &urls,
+      true,
+      TurnTlsConfig::default(),
+      false,
+      false,
+      false,
+    );
     // The TCP allocations beside: `a_tcp_or_tls_server_gets_a_tcp_allocation_link_too`.
     turn.tcp_relay = false;
     assert!(
@@ -5018,8 +5036,14 @@ mod tests {
         .all(|l| l.transport == TransportId(1))
     );
     // The application gathers from `turn:` over UDP: no link for it.
-    let mut turn =
-      EngineTurn::new(&urls, true, TurnTlsConfig::default(), false, false);
+    let mut turn = EngineTurn::new(
+      &urls,
+      true,
+      TurnTlsConfig::default(),
+      false,
+      false,
+      false,
+    );
     turn.tcp_relay = false;
     turn.relay_gathering = RelayGathering::Application;
     turn.make_links(first, "u1");
@@ -5040,8 +5064,14 @@ mod tests {
     .iter()
     .map(|u| Url::parse_url(u).unwrap())
     .collect();
-    let mut turn =
-      EngineTurn::new(&urls, true, TurnTlsConfig::default(), false, false);
+    let mut turn = EngineTurn::new(
+      &urls,
+      true,
+      TurnTlsConfig::default(),
+      false,
+      false,
+      false,
+    );
     turn.make_links(TransportId::default(), "u1");
     let links: Vec<(RTCIceServerTransportProtocol, bool)> = turn
       .links

@@ -6,8 +6,6 @@ use bytes::Buf;
 use bytes::BufMut;
 use bytes::Bytes;
 use bytes::BytesMut;
-use shared::error::Error;
-use shared::error::Result;
 
 use crate::chunk::Chunk;
 use crate::chunk::chunk_abort::ChunkAbort;
@@ -29,6 +27,8 @@ use crate::chunk::chunk_shutdown_ack::ChunkShutdownAck;
 use crate::chunk::chunk_shutdown_complete::ChunkShutdownComplete;
 use crate::chunk::chunk_type::*;
 use crate::chunk::chunk_unknown::ChunkUnknown;
+use crate::error::Error;
+use crate::error::Result;
 use crate::util::*;
 
 /// Concrete SCTP chunk enum stored inline inside [`Packet`], avoiding per-chunk heap

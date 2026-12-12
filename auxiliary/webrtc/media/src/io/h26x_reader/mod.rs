@@ -16,8 +16,9 @@ use bytes::BufMut;
 use bytes::BytesMut;
 pub use sample_reader::H26xSample;
 pub use sample_reader::H26xSampleReader;
-use shared::error::Error;
-use shared::error::Result;
+
+use crate::error::Error;
+use crate::error::Result;
 
 const NAL_PREFIX_3BYTES: [u8; 3] = [0, 0, 1];
 const NAL_PREFIX_4BYTES: [u8; 4] = [0, 0, 0, 1];
@@ -503,11 +504,7 @@ impl<R: Read> H26xReader<R> {
       self.nal_prefix_parsed = true;
     }
 
-    loop {
-      let Some(read_byte) = self.read1()? else {
-        break;
-      };
-
+    while let Some(read_byte) = self.read1()? {
       let nal_found = self.process_byte(read_byte);
       if nal_found {
         if self.is_hevc {

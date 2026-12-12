@@ -21,8 +21,6 @@
 
 use std::io::BufWriter;
 
-use shared::error::Error;
-
 use crate::alert::Alert;
 use crate::alert::AlertDescription;
 use crate::alert::AlertLevel;
@@ -32,6 +30,7 @@ use crate::config::ClientAuthType;
 use crate::config::ExtendedMasterSecretType;
 use crate::config::HandshakeConfig;
 use crate::crypto::verify_server_cert;
+use crate::error::Error;
 use crate::extension::Extension;
 use crate::flight::flight1::client_hello_cipher_suites;
 use crate::handshake::Handshake;
@@ -90,7 +89,7 @@ fn random_session_id(cfg: &HandshakeConfig) -> Result<Vec<u8>, Error> {
     .provider()
     .random()
     .fill(&mut id)
-    .map_err(|error| Error::Crypto(error.to_string()))?;
+    .map_err(Error::Crypto)?;
   Ok(id)
 }
 
@@ -242,10 +241,7 @@ pub(crate) fn server_resume(
       (false, false) => {
         return Err(fatal(
           AlertDescription::HandshakeFailure,
-          Error::Other(
-            "a session without the extended master secret is not resumed"
-              .to_owned(),
-          ),
+          Error::ResumptionWithoutExtendedMasterSecret,
         ));
       }
       (false, true) => {}
@@ -428,7 +424,7 @@ pub(crate) fn client_resume(
   let Some(session) = state.dtls12_offer.as_deref().cloned() else {
     return Err(fatal(
       AlertDescription::InternalError,
-      Error::Other("no session was offered".to_owned()),
+      Error::NoResumptionSessionOffered,
     ));
   };
   let suite = state
@@ -447,10 +443,7 @@ pub(crate) fn client_resume(
       if session.extended_master_secret {
         Error::ErrClientRequiredButNoServerEms
       } else {
-        Error::Other(
-                    "the server resumed a session without the extended master secret with it"
-                        .to_owned(),
-                )
+        Error::ResumptionExtendedMasterSecretMismatch
       },
     ));
   }
@@ -460,10 +453,7 @@ pub(crate) fn client_resume(
       let Some(cert_verifier) = cfg.server_cert_verifier.as_ref() else {
         return Err(fatal(
           AlertDescription::BadCertificate,
-          Error::Crypto(
-            "CA-chain verification has no configured verifier adapter"
-              .to_owned(),
-          ),
+          Error::MissingVerifierAdapter,
         ));
       };
       chains = verify_server_cert(
@@ -479,10 +469,7 @@ pub(crate) fn client_resume(
       if session.peer_certificates.is_empty() {
         return Err(fatal(
           AlertDescription::BadCertificate,
-          Error::Other(
-            "a resumption carries no certificate for the configured check"
-              .to_owned(),
-          ),
+          Error::ResumptionMissingCertificate,
         ));
       }
       verify_peer_certificate(&session.peer_certificates, &chains)

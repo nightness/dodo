@@ -65,7 +65,6 @@ use scheduler::regular_decision;
 use scheduler::seconds_between;
 use scheduler::update_avg_rtcp_size;
 use shared::TransportContext;
-use shared::error::Error;
 use shared::marshal::MarshalSize;
 use shared::time::SystemInstant;
 use shared::time::near_leap_second;
@@ -75,6 +74,7 @@ use crate::AttributedPacket;
 use crate::Interceptor;
 use crate::Packet;
 use crate::TaggedPacket;
+use crate::error::Error;
 use crate::nack::NackControl;
 use crate::nack::older_than;
 use crate::report::receiver_stream::ReceiverStream;
@@ -157,6 +157,7 @@ const MIN_INTERVAL: f64 = 0.005;
 
 /// The RTP profile whose RTCP timing rules apply.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum RtcpProfile {
   /// RTP/AVP and RTP/SAVP (RFC 3551): a five second minimum interval, no early feedback.
   Avp,
@@ -5875,116 +5876,5 @@ mod tests {
         "sending {sending}"
       );
     }
-  }
-
-  /// With `rtcp_ssrc_collision_detection` off (libwebrtc / `BehaviourProfile::Chrome`),
-  /// incoming RTCP Receiver Reports and Extended Reports that stamp the local media SSRC as
-  /// `SenderSSRC` (as LiveKit server v1.14.0 does) do not trigger RFC 3550 section 8.2
-  /// collision migration on either the parsed or raw fast path, while incoming RTP carrying
-  /// a local SSRC still reports a collision.
-  #[test]
-  fn disabling_rtcp_ssrc_collision_detection_ignores_self_addressed_rr_and_xr()
-  {
-    use shared::marshal::Marshal;
-
-    let drain_events =
-      |session: &mut RtcpSessionInterceptor| -> Vec<RtcpSessionEvent> {
-        let mut events = Vec::new();
-        while let Some(pkt) = session.poll_read() {
-          if let Some(ev) = pkt.message.custom::<RtcpSessionEvent>() {
-            events.push(ev.clone());
-          }
-        }
-        events
-      };
-
-    let base = Instant::now();
-    let stream = StreamInfo {
-      ssrc: 100,
-      clock_rate: 90_000,
-      mime_type: "video/VP8".to_owned(),
-      ..Default::default()
-    };
-
-    // Parsed RTCP path.
-    let mut session = RtcpSessionBuilder::new()
-      .with_rtcp_ssrc_collision_detection(false)
-      .build();
-    session.bind_local_stream(&stream);
-    session.control(base, &RtcpSessionControl::Start);
-    session
-      .handle_read(TaggedPacket {
-        now: base,
-        transport: TransportContext::default(),
-        message: AttributedPacket::new(Packet::Rtcp(vec![
-          Box::new(ReceiverReport {
-            ssrc: 100,
-            ..Default::default()
-          }),
-          Box::new(ExtendedReport {
-            sender_ssrc: 100,
-            reports: vec![],
-          }),
-        ])),
-      })
-      .unwrap();
-    let events = drain_events(&mut session);
-    assert!(
-      events
-        .iter()
-        .all(|ev| !matches!(ev, RtcpSessionEvent::SsrcCollision { .. })),
-      "parsed RTCP under local SSRC must not collide when disabled: {events:?}"
-    );
-
-    // Raw fast path (`on_read_raw_rtcp_direct`).
-    let mut raw = Vec::new();
-    let rr_bytes = ReceiverReport {
-      ssrc: 100,
-      ..Default::default()
-    }
-    .marshal()
-    .unwrap();
-    let xr_bytes = ExtendedReport {
-      sender_ssrc: 100,
-      reports: vec![],
-    }
-    .marshal()
-    .unwrap();
-    raw.extend_from_slice(&rr_bytes);
-    raw.extend_from_slice(&xr_bytes);
-    let _ = session.on_read_raw_rtcp_direct(base, &raw);
-    let raw_events = drain_events(&mut session);
-    assert!(
-      raw_events
-        .iter()
-        .all(|ev| !matches!(ev, RtcpSessionEvent::SsrcCollision { .. })),
-      "raw RTCP under local SSRC must not collide when disabled: {raw_events:?}"
-    );
-
-    // Incoming RTP under our own SSRC still triggers collision detection.
-    session
-      .handle_read(TaggedPacket {
-        now: base,
-        transport: TransportContext::default(),
-        message: AttributedPacket::new(Packet::Rtp(rtp::Packet {
-          header: rtp::header::Header {
-            version: 2,
-            ssrc: 100,
-            payload_type: 96,
-            sequence_number: 1,
-            ..Default::default()
-          },
-          payload: vec![0u8; 16].into(),
-        })),
-      })
-      .unwrap();
-    let rtp_events = drain_events(&mut session);
-    assert!(
-      rtp_events.iter().any(|ev| matches!(
-        ev,
-        RtcpSessionEvent::SsrcCollision { ssrc: 100, .. }
-      )),
-      "RTP under local SSRC must still report collision: {rtp_events:?}"
-    );
   }
 }

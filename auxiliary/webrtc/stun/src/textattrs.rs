@@ -1,9 +1,8 @@
 use std::fmt;
 
-use shared::error::*;
-
 use crate::attributes::*;
 use crate::checks::*;
+use crate::error::*;
 use crate::message::*;
 
 /// The longest USERNAME that is sent: "fewer than 509 bytes" (RFC 8489 section 14.3).
@@ -97,12 +96,7 @@ impl Setter for TextAttribute {
         (MAX_TEXT_B, Some(MAX_TEXT_CHARS))
       }
       ATTR_ALTERNATE_DOMAIN => (MAX_ALTERNATE_DOMAIN_B, None),
-      _ => {
-        return Err(Error::Other(format!(
-          "Unsupported AttrType {}",
-          self.attr
-        )));
-      }
+      _ => return Err(Error::UnsupportedTextAttribute(self.attr)),
     };
 
     check_overflow(self.attr, text.len(), max_len)?;
@@ -112,10 +106,7 @@ impl Setter for TextAttribute {
       return Err(Error::ErrAttributeSizeOverflow);
     }
     if self.attr == ATTR_ALTERNATE_DOMAIN && !is_dns_name(&self.text) {
-      return Err(Error::Other(format!(
-        "ALTERNATE-DOMAIN {:?} is not a DNS name",
-        self.text
-      )));
+      return Err(Error::InvalidAlternateDomain(self.text.clone()));
     }
     m.add(self.attr, text);
     Ok(())
@@ -144,15 +135,13 @@ impl TextAttribute {
       ATTR_SOFTWARE => {}
       ATTR_NONCE => {}
       ATTR_ALTERNATE_DOMAIN => {}
-      _ => return Err(Error::Other(format!("Unsupported AttrType {attr}"))),
+      _ => return Err(Error::UnsupportedTextAttribute(attr)),
     };
 
     let a = m.get(attr)?;
     let text = String::from_utf8(a)?;
     if attr == ATTR_ALTERNATE_DOMAIN && !is_dns_name(&text) {
-      return Err(Error::Other(format!(
-        "ALTERNATE-DOMAIN {text:?} is not a DNS name"
-      )));
+      return Err(Error::InvalidAlternateDomain(text));
     }
     Ok(TextAttribute { attr, text })
   }

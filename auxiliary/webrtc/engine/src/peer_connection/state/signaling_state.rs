@@ -1,8 +1,7 @@
 use std::fmt;
 
-use shared::error::Error;
-use shared::error::Result;
-
+use crate::error::Error;
+use crate::error::Result;
 use crate::peer_connection::configuration::UNSPECIFIED_STR;
 use crate::peer_connection::sdp::sdp_type::RTCSdpType;
 

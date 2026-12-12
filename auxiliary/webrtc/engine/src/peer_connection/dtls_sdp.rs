@@ -5,9 +5,9 @@
 use sdp::description::common::Attribute;
 use sdp::description::session::ATTR_KEY_IDENTITY;
 use sdp::description::session::SessionDescription;
-use shared::error::Error;
-use shared::error::Result;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::peer_connection::RTCPeerConnection;
 use crate::peer_connection::sdp::ATTR_KEY_TLS_ID;
 use crate::peer_connection::sdp::extract_tls_id;
@@ -144,7 +144,7 @@ impl RTCPeerConnection {
       ));
     }
 
-    if self.setting_engine.disable_sdp_tls_id {
+    if self.setting_engine.sdp.disable_tls_id {
       return Ok(d);
     }
     let tls_id = if is_offer {

@@ -28,11 +28,11 @@ impl RTCPeerConnection {
   pub fn set_always_negotiate_data_channels(
     &mut self,
     always: bool,
-  ) -> shared::error::Result<()> {
+  ) -> crate::Result<()> {
     if always != self.always_negotiate_data_channels
       && self.a_description_was_set()
     {
-      return Err(shared::error::Error::InvalidModificationError);
+      return Err(crate::Error::InvalidModificationError);
     }
     self.always_negotiate_data_channels = always;
     self.configuration.always_negotiate_data_channels = always;

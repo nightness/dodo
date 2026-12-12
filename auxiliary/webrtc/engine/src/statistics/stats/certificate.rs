@@ -19,6 +19,7 @@ use super::RTCStats;
 /// See [RTCCertificateStats](https://www.w3.org/TR/webrtc-stats/#certificatestats-dict*)
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct RTCCertificateStats {
   /// Base statistics fields (timestamp, type, id).
   #[serde(flatten)]

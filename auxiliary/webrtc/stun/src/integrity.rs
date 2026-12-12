@@ -18,9 +18,9 @@ use crypto::HmacAlgorithm;
 use crypto::RTCCrypto;
 use crypto::SecretVec;
 use crypto::constant_time_eq;
-use shared::error::*;
 
 use crate::attributes::*;
+use crate::error::*;
 use crate::message::*;
 use crate::opaque::opaque_string;
 use crate::password_algorithm::PASSWORD_ALGORITHM_MD5;
@@ -31,6 +31,7 @@ pub(crate) const CREDENTIALS_SEP: &str = ":";
 
 /// Which of the two integrity attributes protects a message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum IntegrityAlgorithm {
   /// `MESSAGE-INTEGRITY`: HMAC-SHA1, 20 bytes.
   Sha1,
@@ -73,7 +74,7 @@ pub const MESSAGE_INTEGRITY_SHA256_SIZE: usize = 32;
 pub const MESSAGE_INTEGRITY_SHA256_MIN_SIZE: usize = 16;
 
 fn crypto_error(error: CryptoError) -> Error {
-  Error::Crypto(error.to_string())
+  Error::Crypto(error)
 }
 
 /// The HMAC input of an integrity attribute that starts at `start` in `m.raw` and whose value
@@ -202,9 +203,7 @@ pub fn long_term_key(
     PASSWORD_ALGORITHM_MD5 => (HashAlgorithm::Md5, 16),
     PASSWORD_ALGORITHM_SHA256 => (HashAlgorithm::Sha256, 32),
     other => {
-      return Err(Error::Other(format!(
-        "password algorithm {other:#06x} is not supported"
-      )));
+      return Err(Error::UnsupportedPasswordAlgorithm(other));
     }
   };
   let credentials = SecretVec::new(
@@ -220,10 +219,10 @@ pub fn long_term_key(
     .hash(hash, credentials.as_ref())
     .map_err(crypto_error)?;
   if key.len() != key_len {
-    return Err(Error::Crypto(format!(
-      "provider returned an invalid digest length: {}",
-      key.len()
-    )));
+    return Err(Error::InvalidDigestLength {
+      actual: key.len(),
+      expected: key_len,
+    });
   }
   Ok(key)
 }
@@ -333,8 +332,8 @@ impl<'a> MessageIntegrity<'a> {
     crypto: &'a dyn RTCCrypto,
   ) -> Result<Vec<u8>> {
     let password = SecretVec::new(password.into_bytes());
-    let password = std::str::from_utf8(password.as_ref())
-      .map_err(|_| Error::Other("the password is not UTF-8".to_owned()))?;
+    let password =
+      std::str::from_utf8(password.as_ref()).map_err(Error::PasswordNotUtf8)?;
     long_term_key(PASSWORD_ALGORITHM_MD5, &username, &realm, password, crypto)
   }
 

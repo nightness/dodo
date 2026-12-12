@@ -23,12 +23,12 @@ use std::time::Instant;
 
 use bytes::Bytes;
 use sansio::Protocol;
-use shared::error::Error;
 use shared::marshal::Marshal;
 
 use crate::Interceptor;
 use crate::Packet;
 use crate::TaggedPacket;
+use crate::error::Error;
 use crate::stream_info::StreamInfo;
 
 /// The most wire images held for an encoder that is not taking them.

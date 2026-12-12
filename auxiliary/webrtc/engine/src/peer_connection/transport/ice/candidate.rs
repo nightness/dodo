@@ -9,11 +9,11 @@ pub use ice::candidate::candidate_server_reflexive::CandidateServerReflexiveConf
 use ice::tcp_type::TcpType;
 use serde::Deserialize;
 use serde::Serialize;
-use shared::error::Error;
-use shared::error::Result;
 
 use super::candidate_type::RTCIceCandidateType;
 use super::protocol::RTCIceProtocol;
+use crate::error::Error;
+use crate::error::Result;
 
 /// The role an ICE-TCP candidate takes when a pair is checked (RFC 6544 §4.5).
 ///

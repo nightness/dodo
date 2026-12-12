@@ -9,11 +9,9 @@ use std::time::Instant;
 
 use log::debug;
 use shared::TransportProtocol;
-use shared::error::Error;
-use shared::error::Result;
+use stun::Error as ChallengeError;
 use stun::attributes::*;
 use stun::error_code::*;
-use stun::long_term::ChallengeError;
 use stun::message::*;
 use stun::xoraddr::XorMappedAddress;
 
@@ -25,6 +23,8 @@ use super::Response;
 use super::credential::Credential;
 use super::relay::RelayState;
 use super::transaction::TransactionType;
+use crate::error::Error;
+use crate::error::Result;
 use crate::proto::PROTO_TCP;
 use crate::proto::PROTO_UDP;
 use crate::proto::addfamily::AdditionalAddressFamily;
@@ -98,8 +98,7 @@ pub struct AllocateOptions {
 impl AllocateOptions {
   /// Whether RFC 8656 §7.1 lets these go into one request.
   fn check(&self) -> Result<()> {
-    let refuse =
-      |why: &str| Err(Error::Other(format!("Allocate options: {why}")));
+    let refuse = |why: &str| Err(Error::InvalidAllocateOptions(why.to_owned()));
     if let Some(family) = self.address_family
       && family != REQUESTED_FAMILY_IPV4
       && family != REQUESTED_FAMILY_IPV6
@@ -278,13 +277,10 @@ impl Client {
     if options.transport == RelayTransport::Tcp
       && self.transport_protocol == TransportProtocol::UDP
     {
-      return Err(Error::Other(
-                "a TCP allocation is asked for over TCP or TLS to the server, never over UDP"
-                    .to_owned(),
-            ));
+      return Err(Error::TcpAllocationOverUdp);
     }
     if self.family_mismatch {
-      return Err(Error::Other(
+      return Err(Error::UnexpectedAllocatedFamily(
                 "the server answered an Allocate with an address family that was not asked for"
                     .to_owned(),
             ));
@@ -297,14 +293,12 @@ impl Client {
       for family in families {
         match self.family_blocks[family_index(family)] {
           Some(FamilyBlock::Unsupported) => {
-            return Err(Error::Other(format!(
-              "the server does not support {family} relayed addresses (440)"
-            )));
+            return Err(Error::AddressFamilyUnsupported(family.to_string()));
           }
           Some(FamilyBlock::Until(until)) if now < until => {
-            return Err(Error::Other(format!(
-              "the server had no capacity for a {family} relayed address (508)"
-            )));
+            return Err(Error::AddressFamilyInsufficientCapacity(
+              family.to_string(),
+            ));
           }
           _ => {}
         }
@@ -491,9 +485,10 @@ impl Client {
         debug!("Allocate: {err} is not answered: {refused}");
         self.events.push_back(Event::AllocateError(
           id,
-          RequestError::Failed(Error::Other(format!(
-            "{err}; not retried: {refused}"
-          ))),
+          RequestError::Failed(Error::RetryRefused {
+            error: err.to_string(),
+            reason: refused.to_string(),
+          }),
         ));
         return Ok(());
       }
@@ -572,9 +567,7 @@ impl Client {
         if let Some(unusable) =
           relayed.iter().find(|addr| !is_transport_address(addr))
         {
-          return Err(Error::Other(format!(
-            "XOR-RELAYED-ADDRESS {unusable} is no address a peer can send to"
-          )));
+          return Err(Error::UnusableRelayedAddress(*unusable));
         }
         lifetime.get_from(response)?;
         // A mapped address that is no transport address is not passed on as one.
@@ -619,7 +612,7 @@ impl Client {
       self.family_mismatch = true;
       self.events.push_back(Event::AllocateError(
         id,
-        RequestError::Failed(Error::Other(format!(
+        RequestError::Failed(Error::UnexpectedAllocatedFamily(format!(
           "the server allocated {relayed:?}, not the address family asked for"
         ))),
       ));
@@ -642,11 +635,7 @@ impl Client {
     if lifetime.0.is_zero() {
       self.events.push_back(Event::AllocateError(
         id,
-        RequestError::Failed(Error::Other(
-          "Allocate success response carried LIFETIME=0; RFC 8656 §7.2 \
-                     requires at least the default lifetime"
-            .to_owned(),
-        )),
+        RequestError::Failed(Error::ZeroAllocationLifetime),
       ));
       return Ok(());
     }

@@ -3,9 +3,9 @@ use std::io::Write;
 
 use bytes::Bytes;
 use bytes::BytesMut;
-use shared::error::Result;
 
 use super::content::*;
+use crate::error::Result;
 
 // Application data messages are carried by the record layer and are
 // fragmented, compressed, and encrypted based on the current connection

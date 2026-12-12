@@ -5,8 +5,8 @@ use std::fmt::Formatter;
 
 use bytes::Bytes;
 use bytes::BytesMut;
-use shared::error::Result;
 
+use crate::error::Result;
 use crate::param::Param;
 use crate::param::param_header::PARAM_HEADER_LENGTH;
 use crate::param::param_header::ParamHeader;

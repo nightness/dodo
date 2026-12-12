@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 //! Test-only helpers that drive two [`RTCPeerConnection`]s against each other in memory.
 //!
 //! The peer connection reads no clock and opens no socket, so a pair can be connected without
@@ -15,8 +13,8 @@ use std::time::Instant;
 use sansio::Protocol;
 use shared::TaggedBytesMut;
 use shared::TransportContext;
-use shared::error::Result;
 
+use crate::error::Result;
 use crate::peer_connection::RTCPeerConnection;
 use crate::peer_connection::RTCPeerConnectionBuilder;
 use crate::peer_connection::configuration::media_engine::MediaEngine;
@@ -86,7 +84,7 @@ pub(crate) fn new_pair_with(
   let offerer = new_peer(
     offerer_media_engine,
     SettingEngineBuilder::new()
-      .with_answering_dtls_role(RTCDtlsRole::Server)
+      .dtls(|s| s.with_answering_role(RTCDtlsRole::Server))
       .build(),
     None,
     OFFERER_ADDR,
@@ -94,7 +92,7 @@ pub(crate) fn new_pair_with(
   let answerer = new_peer(
     answerer_media_engine,
     SettingEngineBuilder::new()
-      .with_answering_dtls_role(RTCDtlsRole::Client)
+      .dtls(|s| s.with_answering_role(RTCDtlsRole::Client))
       .build(),
     None,
     ANSWERER_ADDR,
@@ -373,10 +371,13 @@ impl Protocol<interceptor::TaggedPacket, interceptor::TaggedPacket, ()>
   type Rout = interceptor::TaggedPacket;
   type Wout = interceptor::TaggedPacket;
   type Eout = ();
-  type Error = shared::error::Error;
+  type Error = interceptor::Error;
   type Time = Instant;
 
-  fn handle_read(&mut self, msg: interceptor::TaggedPacket) -> Result<()> {
+  fn handle_read(
+    &mut self,
+    msg: interceptor::TaggedPacket,
+  ) -> interceptor::Result<()> {
     self.read_queue.push_back(msg);
     Ok(())
   }
@@ -385,7 +386,10 @@ impl Protocol<interceptor::TaggedPacket, interceptor::TaggedPacket, ()>
     self.read_queue.pop_front()
   }
 
-  fn handle_write(&mut self, msg: interceptor::TaggedPacket) -> Result<()> {
+  fn handle_write(
+    &mut self,
+    msg: interceptor::TaggedPacket,
+  ) -> interceptor::Result<()> {
     self.write_queue.push_back(msg);
     Ok(())
   }

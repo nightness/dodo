@@ -37,6 +37,7 @@ mod common;
 pub mod providers;
 
 #[cfg(feature = "test-support")]
+#[doc(hidden)]
 pub mod conformance;
 
 /// Test signers the built-in providers do not offer. Not part of the supported API.
@@ -50,6 +51,7 @@ pub mod test_support;
   any(fuzzing, test),
   any(feature = "crypto-ring", feature = "crypto-aws-lc-rs")
 ))]
+#[doc(hidden)]
 pub mod fuzzing;
 
 pub use algorithm::*;
@@ -64,8 +66,10 @@ pub use provider::default_provider;
 pub use rsa_pkcs1::rsa_pkcs1_hash;
 pub use rsa_pkcs1::verify_rsa_pkcs1_without_digest_parameters;
 pub use secret::SecretVec;
+#[doc(hidden)]
 pub use secret::record_stack_erasure;
 pub use secret::scrub_stack;
+#[doc(hidden)]
 pub use secret::set_record_stack_erasure;
 pub use traits::*;
 

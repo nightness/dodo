@@ -4,9 +4,9 @@
 //! them.
 
 use sdp::MediaDescription;
-use shared::error::Error;
-use shared::error::Result;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::peer_connection::configuration::media_engine::MediaEngine;
 use crate::rtp_transceiver::RTCRtpTransceiverDirection;
 use crate::rtp_transceiver::rtp_sender::RTCRtpHeaderExtensionToNegotiate;

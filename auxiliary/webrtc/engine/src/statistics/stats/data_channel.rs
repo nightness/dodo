@@ -21,6 +21,7 @@ use crate::data_channel::RTCDataChannelState;
 /// See [RTCDataChannelStats](https://www.w3.org/TR/webrtc-stats/#dcstats-dict*)
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct RTCDataChannelStats {
   /// Base statistics fields (timestamp, type, id).
   #[serde(flatten)]

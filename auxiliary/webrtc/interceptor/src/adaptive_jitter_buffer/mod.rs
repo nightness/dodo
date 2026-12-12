@@ -37,11 +37,11 @@ use std::time::Duration;
 use std::time::Instant;
 
 use log::error;
-use shared::error::Error;
 
 use crate::Interceptor;
 use crate::Packet;
 use crate::TaggedPacket;
+use crate::error::Error;
 use crate::interceptor;
 use crate::jitterbuffer::discards::JitterBufferDiscards;
 use crate::stream_info::StreamInfo;

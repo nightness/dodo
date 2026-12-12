@@ -8,7 +8,6 @@ use std::time::Instant;
 
 use sansio::Protocol;
 use shared::TransportContext;
-use shared::error::Error;
 use shared::marshal::MarshalSize;
 
 use super::decoder::FLEXFEC_DEFAULT_REPAIR_WINDOW;
@@ -23,6 +22,7 @@ use crate::TaggedPacket;
 use crate::cc::fec_rate::FEC_DEFAULT_LATENCY_BUDGET;
 use crate::cc::fec_rate::FecRate;
 use crate::cc::fec_rate::LossPattern;
+use crate::error::Error;
 use crate::fec_layer::LayerReader;
 use crate::stream_info::StreamInfo;
 use crate::wire_image::WireImageTap;

@@ -16,9 +16,10 @@ use message_channel_close::*;
 use message_channel_open::*;
 use message_channel_threshold::*;
 use message_type::*;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::*;
+
+use crate::error::Error;
+use crate::error::Result;
 
 /// A parsed DataChannel message
 #[derive(Eq, PartialEq, Clone, Debug)]
@@ -47,6 +48,8 @@ impl MarshalSize for Message {
 }
 
 impl Marshal for Message {
+  type Error = crate::Error;
+
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     let mut bytes_written = 0;
     let n = self.message_type().marshal_to(buf)?;
@@ -63,6 +66,8 @@ impl Marshal for Message {
 }
 
 impl Unmarshal for Message {
+  type Error = crate::Error;
+
   fn unmarshal<B>(buf: &mut B) -> Result<Self>
   where
     Self: Sized,

@@ -2,8 +2,6 @@ use std::fmt;
 use std::io::BufReader;
 use std::io::BufWriter;
 
-use shared::error::Error;
-
 use super::flight3::*;
 use super::*;
 use crate::change_cipher_spec::ChangeCipherSpec;
@@ -13,6 +11,7 @@ use crate::content::*;
 use crate::crypto::*;
 use crate::curve::named_curve::*;
 use crate::curve::*;
+use crate::error::Error;
 use crate::handshake::handshake_message_certificate::*;
 use crate::handshake::handshake_message_certificate_verify::*;
 use crate::handshake::handshake_message_client_key_exchange::*;
@@ -792,19 +791,15 @@ fn initalize_cipher_suite(
 
     let mut chains = vec![];
     if !cfg.insecure_skip_verify {
-      let cert_verifier =
-        cfg.server_cert_verifier.as_ref().ok_or_else(|| {
-          (
-            Some(Alert {
-              alert_level: AlertLevel::Fatal,
-              alert_description: AlertDescription::BadCertificate,
-            }),
-            Some(Error::Crypto(
-              "CA-chain verification has no configured verifier adapter"
-                .to_owned(),
-            )),
-          )
-        })?;
+      let cert_verifier = cfg.server_cert_verifier.as_ref().ok_or({
+        (
+          Some(Alert {
+            alert_level: AlertLevel::Fatal,
+            alert_description: AlertDescription::BadCertificate,
+          }),
+          Some(Error::MissingVerifierAdapter),
+        )
+      })?;
       chains = match verify_server_cert(
         &state.peer_certificates,
         cert_verifier,

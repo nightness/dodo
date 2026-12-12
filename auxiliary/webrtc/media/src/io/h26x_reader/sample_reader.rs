@@ -2,10 +2,10 @@ use std::io::Read;
 
 use bytes::Bytes;
 use bytes::BytesMut;
-use shared::error::Error;
-use shared::error::Result;
 
 use super::H26xReader;
+use crate::error::Error;
+use crate::error::Result;
 
 const ANNEXB_START_CODE: [u8; 4] = [0x00, 0x00, 0x00, 0x01];
 

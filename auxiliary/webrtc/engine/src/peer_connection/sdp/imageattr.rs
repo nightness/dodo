@@ -116,6 +116,7 @@ fn bounds(range: &ImageAttrRange<u32>) -> (u32, u32) {
       values.iter().copied().min().unwrap_or(0),
       values.iter().copied().max().unwrap_or(0),
     ),
+    _ => (0, 0),
   }
 }
 
@@ -128,6 +129,7 @@ fn square_pixels(set: &ImageAttrSet) -> bool {
     Some(ImageAttrRange::Value(v)) => one(v),
     Some(ImageAttrRange::Range { min, max, .. }) => *min <= 1.0 && 1.0 <= *max,
     Some(ImageAttrRange::List(values)) => values.iter().any(one),
+    Some(_) => false,
   }
 }
 
@@ -156,6 +158,7 @@ pub(crate) fn imageattr_send_resolution(
       // `*`: no restriction.
       Some(ImageAttrList::Any) => return Some((width, height)),
       Some(ImageAttrList::Sets(list)) => sets.extend(list.iter()),
+      Some(_) => {}
     }
   }
   if sets.is_empty() {

@@ -10,11 +10,11 @@ use crypto::RTCCryptoProvider;
 use crypto::SecretVec;
 use crypto::StreamCipher;
 use crypto::StreamCipherAlgorithm;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::MarshalSize;
 
 use crate::cryptex::CryptexLayout;
+use crate::error::Error;
+use crate::error::Result;
 use crate::header_extension::EncryptedHeaderExtensions;
 use crate::key_derivation::Prf;
 use crate::keying::KeyDerivationRate;
@@ -118,7 +118,7 @@ impl RtpHeaderMeta {
 }
 
 pub(crate) fn crypto_error(error: CryptoError) -> Error {
-  Error::Crypto(error.to_string())
+  Error::Crypto(error)
 }
 
 /// An AES counter-mode keystream generator (RFC 3711 section 4.1.1) keyed with `key`.
@@ -170,12 +170,7 @@ impl KeySource {
     let retained = if rate.is_zero() {
       None
     } else {
-      let provider = provider.ok_or_else(|| {
-                Error::Other(
-                    "a non-zero SRTP key derivation rate needs a retained crypto provider"
-                        .to_owned(),
-                )
-            })?;
+      let provider = provider.ok_or(Error::MissingCryptoProviderForKdr)?;
       Some(RetainedMaster {
         master_key: SecretVec::new(master_key.to_vec()),
         master_salt: SecretVec::new(master_salt.to_vec()),
@@ -196,12 +191,7 @@ impl KeySource {
   ) -> Result<K> {
     // Not reached with a zero rate: every packet is then in epoch zero, which is derived at
     // construction and never evicted.
-    let retained = self.retained.as_ref().ok_or_else(|| {
-      Error::Other(
-        "SRTP session keys cannot be derived again: no master key retained"
-          .into(),
-      )
-    })?;
+    let retained = self.retained.as_ref().ok_or(Error::MasterKeyNotRetained)?;
     // As when the cipher is built (`new_cipher`): the stack the derivation ran on is
     // overwritten afterwards. The keys it returns hold their key material in the heap.
     crypto::on_erased_stack(|| {

@@ -1,12 +1,11 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use shared::error::Error;
-use shared::error::Result;
-
 use crate::attribute::Fmtp;
 use crate::attribute::RtpMap;
 use crate::attribute::TypedAttribute;
+use crate::error::Error;
+use crate::error::Result;
 
 /// The `a=` line prefix.
 pub const ATTRIBUTE_KEY: &str = "a=";

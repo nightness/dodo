@@ -4,10 +4,9 @@
 
 use std::fmt;
 
-use shared::error::Result;
-
 use super::TypedAttribute;
 use super::string_attribute;
+use crate::error::Result;
 use crate::grammar::invalid;
 use crate::grammar::syntax;
 use crate::grammar::{self};
@@ -81,6 +80,8 @@ impl Candidate {
       .map(|(_, v)| v.as_str())
   }
 }
+
+impl crate::attribute::sealed::Sealed for Candidate {}
 
 impl TypedAttribute for Candidate {
   const NAME: &'static str = "candidate";
@@ -197,6 +198,8 @@ pub struct RemoteCandidates {
   pub candidates: Vec<RemoteCandidate>,
 }
 
+impl crate::attribute::sealed::Sealed for RemoteCandidates {}
+
 impl TypedAttribute for RemoteCandidates {
   const NAME: &'static str = "remote-candidates";
 
@@ -265,6 +268,8 @@ impl IceOptions {
   }
 }
 
+impl crate::attribute::sealed::Sealed for IceOptions {}
+
 impl TypedAttribute for IceOptions {
   const NAME: &'static str = "ice-options";
 
@@ -289,6 +294,8 @@ impl fmt::Display for IceOptions {
 /// checks in milliseconds; 50 when the attribute is absent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct IcePacing(pub u64);
+
+impl crate::attribute::sealed::Sealed for IcePacing {}
 
 impl TypedAttribute for IcePacing {
   const NAME: &'static str = "ice-pacing";

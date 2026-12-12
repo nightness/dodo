@@ -11,13 +11,13 @@
 use std::fmt;
 use std::io;
 
-use shared::error::Error;
-use shared::error::Result;
 use url::Url;
 
 use super::direction::*;
 use crate::attribute::TypedAttribute;
 use crate::description::common::*;
+use crate::error::Error;
+use crate::error::Result;
 use crate::grammar;
 
 /// Default ext values
@@ -117,6 +117,8 @@ impl fmt::Display for ExtMap {
     Ok(())
   }
 }
+
+impl crate::attribute::sealed::Sealed for ExtMap {}
 
 impl TypedAttribute for ExtMap {
   const NAME: &'static str = "extmap";

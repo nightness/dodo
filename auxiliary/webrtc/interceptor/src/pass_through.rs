@@ -4,10 +4,10 @@ use std::collections::VecDeque;
 use std::time::Instant;
 
 use sansio::Protocol;
-use shared::error::Error;
 
 use crate::Interceptor;
 use crate::TaggedPacket;
+use crate::error::Error;
 use crate::stream_info::StreamInfo;
 
 /// Hands every packet on unchanged, in both directions: the inner end of a nested interceptor

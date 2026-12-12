@@ -7,11 +7,11 @@ use log::trace;
 use log::warn;
 use rustc_hash::FxHashMap;
 use shared::TransportContext;
-use shared::error::Error;
-use shared::error::Result;
 
 use crate::data_channel::RTCDataChannelId;
 use crate::data_channel::message::RTCDataChannelMessage;
+use crate::error::Error;
+use crate::error::Result;
 use crate::media_stream::track::MediaStreamTrackId;
 use crate::peer_connection::configuration::media_engine::MIME_TYPE_RTX;
 use crate::peer_connection::event::RTCEventInternal;

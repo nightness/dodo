@@ -2,12 +2,12 @@ use std::net::SocketAddr;
 use std::time::Instant;
 
 use shared::TaggedBytesMut;
-use shared::error::Error;
 
 use crate::client::Client;
 use crate::client::Event;
 use crate::client::Failure;
 use crate::client::relay::Relay;
+use crate::error::Error;
 
 impl sansio::Protocol<TaggedBytesMut, TaggedBytesMut, ()> for Client {
   type Rout = ();

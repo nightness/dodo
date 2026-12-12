@@ -46,7 +46,6 @@ use sansio::Protocol;
 use shared::TaggedBytesMut;
 use shared::TransportContext;
 use shared::TransportProtocol;
-use shared::error::*;
 use stun::attributes::*;
 use stun::fingerprint::*;
 use stun::integrity::*;
@@ -58,6 +57,7 @@ use crate::candidate::candidate_pair::*;
 use crate::candidate::candidate_peer_reflexive::CandidatePeerReflexiveConfig;
 use crate::candidate::candidate_server_reflexive::CandidateServerReflexiveConfig;
 use crate::candidate::*;
+use crate::error::*;
 use crate::external_ip_mapper::ExternalIpMapper;
 use crate::mdns::MdnsOptions;
 use crate::mdns::MulticastDnsMode;
@@ -589,12 +589,10 @@ fn assert_inbound_username(m: &Message, local_ufrag: &str) -> Result<()> {
   let text = username.to_string();
   match text.split_once(':') {
     Some((first, _)) if first == local_ufrag => Ok(()),
-    _ => Err(Error::Other(format!(
-      "{:?} expected({}:<remote fragment>) actual({})",
-      Error::ErrMismatchUsername,
-      local_ufrag,
-      username,
-    ))),
+    _ => Err(Error::ErrMismatchUsername {
+      expected: local_ufrag.to_owned(),
+      actual: username.to_string(),
+    }),
   }
 }
 
@@ -617,7 +615,7 @@ fn rejection_error(rejection: &stun::validated::Rejection) -> Error {
     Rejection::FingerprintMissing | Rejection::FingerprintMismatch => {
       Error::ErrFingerprintMismatch
     }
-    other => Error::Other(other.to_string()),
+    other => Error::StunRejected(other.clone()),
   }
 }
 
@@ -633,7 +631,7 @@ fn assert_inbound_message_integrity(
   key: &[u8],
   crypto: &dyn RTCCrypto,
 ) -> Result<()> {
-  MessageIntegrity::check(m, key, crypto)
+  Ok(MessageIntegrity::check(m, key, crypto)?)
 }
 
 /// The SOFTWARE attribute the agent sends unless configured otherwise
@@ -744,6 +742,7 @@ pub struct MediaPath {
 
 /// The pair data arrived on. See [`Agent::data_path`].
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub enum DataPath<'a> {
   /// The path data is sent on: the selected pair's ([`Agent::media_path`]).
   InUse,
@@ -5994,6 +5993,7 @@ impl Agent {
         let integrity = MessageIntegritySha256::short_term(local_pwd, crypto)?;
         apply_setter(out, &integrity)
       }
+      other => unreachable!("unsupported STUN integrity algorithm: {other:?}"),
     }
   }
 
@@ -6014,6 +6014,7 @@ impl Agent {
       IntegrityAlgorithm::Sha256 => {
         Box::new(MessageIntegritySha256::short_term(&local_pwd, crypto)?)
       }
+      other => unreachable!("unsupported STUN integrity algorithm: {other:?}"),
     })
   }
 
@@ -6071,11 +6072,11 @@ impl Agent {
     remote_addr: SocketAddr,
   ) {
     let response = self.answer_integrity_setter().and_then(|integrity| {
-      stun::validated::unknown_attributes_response(
+      Ok(stun::validated::unknown_attributes_response(
         m,
         unknown,
         &[integrity, Box::new(FINGERPRINT)],
-      )
+      )?)
     });
     match response {
       Ok(out) => self.send_stun_to(now, &out, local_index, remote_addr),
@@ -6894,7 +6895,7 @@ impl Agent {
           msg.transport.peer_addr,
           err
         );
-        Err(err)
+        Err(err.into())
       } else {
         self.handle_inbound(
           msg.now,

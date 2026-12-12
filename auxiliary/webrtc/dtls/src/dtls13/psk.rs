@@ -12,8 +12,6 @@ use crypto::HashAlgorithm;
 use crypto::RTCCrypto;
 use crypto::RTCCryptoProvider;
 use crypto::SecretVec;
-use shared::error::Error;
-use shared::error::Result;
 
 use super::codec::*;
 use super::key_schedule::DTLS13_LABEL_PREFIX;
@@ -23,6 +21,8 @@ use super::messages::CLIENT_HELLO;
 use super::suite::Suite13;
 use crate::cipher_suite::CipherSuiteHash;
 use crate::cipher_suite::CipherSuiteId;
+use crate::error::Error;
+use crate::error::Result;
 use crate::session::Dtls12Session;
 use crate::session::ExternalPsk;
 use crate::session::MAX_TICKET_LIFETIME;
@@ -66,7 +66,7 @@ fn new_ticket_key(provider: &dyn RTCCryptoProvider) -> Result<SecretVec> {
 }
 
 fn crypto_error(error: crypto::CryptoError) -> Error {
-  Error::Crypto(error.to_string())
+  Error::Crypto(error)
 }
 
 pub(crate) fn hash_of(hash: CipherSuiteHash) -> HashAlgorithm {

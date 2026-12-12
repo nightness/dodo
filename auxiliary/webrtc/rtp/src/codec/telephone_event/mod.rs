@@ -32,11 +32,12 @@ use bytes::Buf;
 use bytes::BufMut;
 use bytes::Bytes;
 use bytes::BytesMut;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
+
+use crate::error::Error;
+use crate::error::Result;
 
 /// Size of one event report on the wire.
 pub const TELEPHONE_EVENT_SIZE: usize = 4;
@@ -124,16 +125,18 @@ impl MarshalSize for TelephoneEvent {
 }
 
 impl Marshal for TelephoneEvent {
+  type Error = crate::Error;
+
   /// Writes the 4-byte report with R = 0. Fails on a volume above 63.
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if buf.remaining_mut() < TELEPHONE_EVENT_SIZE {
       return Err(Error::ErrBufferTooSmall);
     }
     if self.volume > TELEPHONE_EVENT_MAX_VOLUME {
-      return Err(Error::Other(format!(
-        "telephone-event volume {} exceeds {TELEPHONE_EVENT_MAX_VOLUME}",
-        self.volume
-      )));
+      return Err(Error::TelephoneEventVolumeOutOfRange {
+        volume: self.volume,
+        max: TELEPHONE_EVENT_MAX_VOLUME,
+      });
     }
     buf.put_u8(self.event);
     buf.put_u8(if self.end { 0x80 } else { 0 } | self.volume);
@@ -143,6 +146,8 @@ impl Marshal for TelephoneEvent {
 }
 
 impl Unmarshal for TelephoneEvent {
+  type Error = crate::Error;
+
   /// Reads one 4-byte report, ignoring the R bit.
   fn unmarshal<B>(buf: &mut B) -> Result<Self>
   where
@@ -188,9 +193,7 @@ pub fn parse_telephone_events(payload: &[u8]) -> Result<Vec<TelephoneEvent>> {
 /// Fails on an empty list or a report whose volume exceeds 63.
 pub fn marshal_telephone_events(events: &[TelephoneEvent]) -> Result<Bytes> {
   if events.is_empty() {
-    return Err(Error::Other(
-      "telephone-event payload needs an event".into(),
-    ));
+    return Err(Error::TelephoneEventEmpty);
   }
   let mut out = BytesMut::zeroed(events.len() * TELEPHONE_EVENT_SIZE);
   for (i, event) in events.iter().enumerate() {
@@ -274,7 +277,7 @@ impl EventSet {
   pub fn parse(list: &str) -> Result<Self> {
     let mut set = EventSet::empty();
     if list.is_empty() {
-      return Err(Error::Other("empty telephone-event list".into()));
+      return Err(Error::TelephoneEventInvalidList("empty list".to_owned()));
     }
     for element in list.split(',') {
       match element.split_once('-') {
@@ -282,8 +285,8 @@ impl EventSet {
           let low = parse_event_code(low)?;
           let high = parse_event_code(high)?;
           if high < low {
-            return Err(Error::Other(format!(
-              "telephone-event range {element} is reversed"
+            return Err(Error::TelephoneEventInvalidList(format!(
+              "range {element} is reversed"
             )));
           }
           set.insert_range(low, high);
@@ -350,12 +353,10 @@ fn parse_event_code(token: &str) -> Result<u8> {
     || token.len() > 3
     || !token.bytes().all(|b| b.is_ascii_digit())
   {
-    return Err(Error::Other(format!(
-      "invalid telephone-event code {token:?}"
-    )));
+    return Err(Error::TelephoneEventInvalidList(format!("code {token:?}")));
   }
   token.parse::<u8>().map_err(|_| {
-    Error::Other(format!("telephone-event code {token} exceeds 255"))
+    Error::TelephoneEventInvalidList(format!("code {token} exceeds 255"))
   })
 }
 
@@ -455,19 +456,16 @@ impl TelephoneEventSender {
     rtp_timestamp: u32,
   ) -> Result<()> {
     if self.active.is_some() {
-      return Err(Error::Other(
-        "a telephone event is already in progress".into(),
-      ));
+      return Err(Error::TelephoneEventAlreadyInProgress);
     }
     if !self.allowed.contains(event) {
-      return Err(Error::Other(format!(
-        "telephone event {event} is not in the receiver's events list"
-      )));
+      return Err(Error::TelephoneEventNotAllowed(event));
     }
     if volume > TELEPHONE_EVENT_MAX_VOLUME {
-      return Err(Error::Other(format!(
-        "telephone-event volume {volume} exceeds {TELEPHONE_EVENT_MAX_VOLUME}"
-      )));
+      return Err(Error::TelephoneEventVolumeOutOfRange {
+        volume,
+        max: TELEPHONE_EVENT_MAX_VOLUME,
+      });
     }
     self.active = Some(ActiveEvent {
       event,
@@ -547,22 +545,20 @@ impl TelephoneEventSender {
   }
 
   fn take_checked(&mut self, total_duration: u32) -> Result<ActiveEvent> {
-    let active = self
-      .active
-      .ok_or_else(|| Error::Other("no telephone event in progress".into()))?;
+    let active = self.active.ok_or(Error::TelephoneEventNotInProgress)?;
     let total = total_duration.max(1);
     if total < active.reported {
-      return Err(Error::Other(format!(
-        "telephone-event duration {total} is below the {} already reported",
-        active.reported
-      )));
+      return Err(Error::TelephoneEventDurationRegressed {
+        duration: total,
+        reported: active.reported,
+      });
     }
     if total - active.reported > u32::from(TELEPHONE_EVENT_MAX_SEGMENT_DURATION)
     {
-      return Err(Error::Other(format!(
-        "telephone-event duration grew by more than 0xFFFF (from {} to {total})",
-        active.reported
-      )));
+      return Err(Error::TelephoneEventDurationStepOverflow {
+        duration: total,
+        reported: active.reported,
+      });
     }
     Ok(active)
   }
@@ -641,9 +637,7 @@ pub fn telephone_event_packets(
 ) -> Result<Vec<EventPacket>> {
   if interval == 0 || interval > u32::from(TELEPHONE_EVENT_MAX_SEGMENT_DURATION)
   {
-    return Err(Error::Other(format!(
-      "telephone-event update interval {interval} is out of range"
-    )));
+    return Err(Error::TelephoneEventInvalidInterval(interval));
   }
   let mut sender = TelephoneEventSender::new(*allowed);
   sender.start(event, volume, rtp_timestamp)?;
@@ -700,25 +694,18 @@ pub fn packed_telephone_event_packets(
   rtp_timestamp: u32,
 ) -> Result<Vec<PackedEventPacket>> {
   if events.is_empty() {
-    return Err(Error::Other("no telephone events to pack".to_owned()));
+    return Err(Error::TelephoneEventEmpty);
   }
   let mut reports = Vec::with_capacity(events.len());
   for &(event, volume, duration) in events {
     if !allowed.contains(event) {
-      return Err(Error::Other(format!(
-        "telephone-event {event} is not in the receiver's event list"
-      )));
+      return Err(Error::TelephoneEventNotAllowed(event));
     }
     if volume > 63 {
-      return Err(Error::Other(format!(
-        "telephone-event volume {volume} is above 63"
-      )));
+      return Err(Error::TelephoneEventVolumeOutOfRange { volume, max: 63 });
     }
-    let duration = u16::try_from(duration.max(1)).map_err(|_| {
-      Error::Other(format!(
-        "telephone-event duration {duration} needs segments: send it alone"
-      ))
-    })?;
+    let duration = u16::try_from(duration.max(1))
+      .map_err(|_| Error::TelephoneEventDurationNeedsSegments(duration))?;
     reports.push(TelephoneEvent {
       event,
       end: true,

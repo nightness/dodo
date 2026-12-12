@@ -7,7 +7,6 @@ use std::time::Duration;
 use std::time::Instant;
 
 use sansio::Protocol;
-use shared::error::Error;
 
 use super::decoder::FLEXFEC_DEFAULT_REPAIR_WINDOW;
 use super::decoder::FlexFecDecoder;
@@ -19,6 +18,7 @@ use crate::AttributedPacket;
 use crate::Interceptor;
 use crate::Packet;
 use crate::TaggedPacket;
+use crate::error::Error;
 use crate::stream_info::StreamInfo;
 
 /// The longest repair window a receiver built without

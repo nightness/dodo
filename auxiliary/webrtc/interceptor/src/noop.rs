@@ -4,7 +4,6 @@ use std::collections::VecDeque;
 use std::time::Instant;
 
 use sansio::Protocol;
-use shared::error::Error;
 
 use crate::Attribute;
 use crate::Interceptor;
@@ -12,6 +11,7 @@ use crate::Packet;
 use crate::RtpSession;
 use crate::StreamInfo;
 use crate::TaggedPacket;
+use crate::error::Error;
 
 /// Decides what becomes of inbound RTCP once the interceptors have had it, and passes everything
 /// else through.
@@ -156,13 +156,13 @@ mod tests {
 
   use sansio::Protocol;
   use shared::TransportContext;
-  use shared::error::Error;
 
   use super::*;
   use crate::AttributedPacket;
   use crate::Registry;
   use crate::Slot;
   use crate::StreamInfo;
+  use crate::error::Error;
 
   fn packet(message: Packet) -> TaggedPacket {
     TaggedPacket {

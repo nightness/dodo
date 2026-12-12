@@ -10,10 +10,9 @@
 
 use std::collections::HashSet;
 
-use shared::error::Error;
-use shared::error::Result;
-
 use super::RTCPeerConnection;
+use crate::error::Error;
+use crate::error::Result;
 use crate::peer_connection::event::RTCLocalCandidatesNeededEvent;
 use crate::peer_connection::event::RTCPeerConnectionEvent;
 use crate::peer_connection::event::RTCPeerConnectionIceErrorEvent;

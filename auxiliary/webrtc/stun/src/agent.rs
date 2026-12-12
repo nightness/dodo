@@ -16,8 +16,7 @@ use std::collections::HashMap;
 use std::collections::VecDeque;
 use std::time::Instant;
 
-use shared::error::*;
-
+use crate::error::*;
 use crate::message::*;
 
 /// Agent is low-level abstraction over transaction list that

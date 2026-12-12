@@ -12,6 +12,7 @@ path = "src/lib.rs"
 [features]
 default = ["crypto-aws-lc-rs"]
 "crypto-aws-lc-rs" = ["crypto/crypto-aws-lc-rs"]
+"crypto-aws-lc-fips" = ["crypto-aws-lc-rs", "crypto/crypto-aws-lc-fips"]
 
 [dependencies]
 crypto = { path = "../crypto", package = "dodo_webrtc_crypto", default-features = false }

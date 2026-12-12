@@ -7,9 +7,6 @@
 //!
 //! [RFC 3550]: https://datatracker.ietf.org/doc/html/rfc3550#appendix-A.1
 
-use shared::error::Error;
-use shared::error::Result;
-
 use super::CC_MASK;
 use super::CSRC_LENGTH;
 use super::CSRC_OFFSET;
@@ -22,6 +19,8 @@ use super::PT_MASK;
 use super::RTP_VERSION;
 use super::VERSION_MASK;
 use super::VERSION_SHIFT;
+use crate::error::Error;
+use crate::error::Result;
 
 /// The second octet of an RTCP sender report: an RTP packet with M=1 and PT 72.
 const RTCP_SR: u8 = 200;

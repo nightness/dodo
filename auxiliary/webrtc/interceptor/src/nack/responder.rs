@@ -8,7 +8,6 @@ use std::time::Instant;
 
 use sansio::Protocol;
 use shared::TransportContext;
-use shared::error::Error;
 use shared::marshal::MarshalSize;
 
 use super::send_buffer::SendBuffer;
@@ -21,6 +20,7 @@ use crate::TaggedPacket;
 use crate::cc::probe::ProbePacket;
 use crate::cc::probe::ProbeRequest;
 use crate::cc::probe::ProbeUnsent;
+use crate::error::Error;
 use crate::stream_info::StreamInfo;
 
 /// Builder for the NackResponderInterceptor.

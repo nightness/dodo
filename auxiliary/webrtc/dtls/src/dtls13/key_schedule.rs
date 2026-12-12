@@ -5,10 +5,10 @@ use crypto::RTCCrypto;
 use crypto::SecretVec;
 use crypto::hkdf_expand_label;
 use crypto::hkdf_extract;
-use shared::error::Error;
-use shared::error::Result;
 
 use super::suite::Suite13;
+use crate::error::Error;
+use crate::error::Result;
 
 /// The label prefix of DTLS 1.3 (RFC 9147 section 5.9): no trailing space, unlike TLS 1.3's.
 pub(crate) const DTLS13_LABEL_PREFIX: &str = "dtls13";
@@ -21,7 +21,7 @@ pub(crate) const TLS13_LABEL_PREFIX: &str = "tls13 ";
 pub(crate) const HANDSHAKE_TYPE_MESSAGE_HASH: u8 = 254;
 
 fn crypto_error(error: crypto::CryptoError) -> Error {
-  Error::Crypto(error.to_string())
+  Error::Crypto(error)
 }
 
 /// The handshake transcript: the TLS 1.3 form of every handshake message so far, that is,

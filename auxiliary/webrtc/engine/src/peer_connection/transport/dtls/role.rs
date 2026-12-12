@@ -4,8 +4,9 @@ use sdp::description::session::SessionDescription;
 use sdp::util::ConnectionRole;
 use serde::Deserialize;
 use serde::Serialize;
-use shared::error::Error;
-use shared::error::Result;
+
+use crate::error::Error;
+use crate::error::Result;
 
 /// Indicates the role of the DTLS transport in the handshake.
 ///
@@ -449,17 +450,19 @@ SECOND
       ("", "both", ""),
       ("", "ACTIVE", ""),
     ] {
-      assert_eq!(
-        validate_setup_attributes(&two_sections(session, first, second)),
-        Err(Error::ErrSessionDescriptionInvalidSetup),
+      assert!(
+        matches!(
+          validate_setup_attributes(&two_sections(session, first, second)),
+          Err(Error::ErrSessionDescriptionInvalidSetup)
+        ),
         "session {session:?}, sections {first:?} / {second:?}"
       );
     }
     let valueless = with_lines("a=setup\n", "", "");
-    assert_eq!(
+    assert!(matches!(
       validate_setup_attributes(&valueless),
       Err(Error::ErrSessionDescriptionInvalidSetup)
-    );
+    ));
   }
 
   /// Valid values pass, at either level; a level that states two different values does not.
@@ -474,16 +477,16 @@ SECOND
       ("passive", "active", "active"),
       ("actpass", "", "passive"),
     ] {
-      assert_eq!(
-        validate_setup_attributes(&two_sections(session, first, second)),
-        Ok(()),
+      assert!(
+        validate_setup_attributes(&two_sections(session, first, second))
+          .is_ok(),
         "session {session:?}, sections {first:?} / {second:?}"
       );
     }
     let twice = with_lines("", "a=setup:active\na=setup:passive\n", "");
-    assert_eq!(
+    assert!(matches!(
       validate_setup_attributes(&twice),
       Err(Error::ErrSessionDescriptionInvalidSetup)
-    );
+    ));
   }
 }

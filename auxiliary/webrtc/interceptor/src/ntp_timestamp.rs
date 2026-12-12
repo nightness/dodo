@@ -38,7 +38,6 @@ use std::time::Instant;
 use rtp::extension::ntp_timestamp_extension::NTP_56_URI;
 use rtp::extension::ntp_timestamp_extension::NTP_64_URI;
 use sansio::Protocol;
-use shared::error::Error;
 use shared::marshal::MarshalSize;
 use shared::time::SystemInstant;
 use shared::time::near_leap_second;
@@ -47,6 +46,7 @@ use crate::Attribute;
 use crate::Interceptor;
 use crate::Packet;
 use crate::TaggedPacket;
+use crate::error::Error;
 use crate::stream_info::StreamInfo;
 
 /// Where [`NtpTimestampInterceptor`] sits in the default set: `Slot::Custom(1_850)`.

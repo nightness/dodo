@@ -6,8 +6,6 @@ use bytes::Bytes;
 use log::debug;
 use log::error;
 use log::trace;
-use shared::error::Error;
-use shared::error::Result;
 
 use crate::ErrorCauseCode;
 use crate::Event;
@@ -18,6 +16,8 @@ use crate::association::state::AssociationState;
 use crate::chunk::chunk_payload_data::ChunkPayloadData;
 use crate::chunk::chunk_payload_data::MessageReliability;
 use crate::chunk::chunk_payload_data::PayloadProtocolIdentifier;
+use crate::error::Error;
+use crate::error::Result;
 use crate::queue::pending_queue::NumberCounters;
 use crate::queue::reassembly_queue::Chunks;
 use crate::queue::reassembly_queue::MessagePart;
@@ -403,9 +403,7 @@ impl Stream<'_> {
     // take a Stream Sequence Number and send nothing, and the receiver waited for that
     // number for ever.
     if source.remaining() == 0 {
-      return Err(Error::OtherSctpErr(
-        "an empty user message cannot be sent (RFC 9260 3.3.1)".into(),
-      ));
+      return Err(Error::EmptyUserMessage);
     }
 
     if source.remaining() > self.association.max_message_size() as usize {

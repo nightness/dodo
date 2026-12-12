@@ -36,12 +36,12 @@ use crc::CRC_32_ISCSI;
 use crc::Crc;
 use serde::Deserialize;
 use serde::Serialize;
-use shared::error::*;
 
 use crate::candidate::candidate_host::CandidateHostConfig;
 use crate::candidate::candidate_peer_reflexive::CandidatePeerReflexiveConfig;
 use crate::candidate::candidate_relay::CandidateRelayConfig;
 use crate::candidate::candidate_server_reflexive::CandidateServerReflexiveConfig;
+use crate::error::*;
 use crate::network_type::NetworkType;
 use crate::network_type::determine_network_type;
 use crate::tcp_type::TcpType;
@@ -64,19 +64,14 @@ pub(crate) fn checked_component_and_priority(
   config: &CandidateConfig,
 ) -> Result<u16> {
   if config.priority > MAX_CANDIDATE_PRIORITY {
-    return Err(Error::Other(format!(
-      "{:?}: priority {} is above 2^31 - 1",
-      Error::ErrParsePriority,
-      config.priority
-    )));
+    return Err(Error::ErrParsePriority {
+      priority: config.priority,
+    });
   }
   match config.component {
     0 => Ok(COMPONENT_RTP),
     1..=256 => Ok(config.component),
-    other => Err(Error::Other(format!(
-      "{:?}: component {other} is outside 1..=256",
-      Error::ErrParseComponent
-    ))),
+    other => Err(Error::ErrParseComponent { component: other }),
   }
 }
 
@@ -913,11 +908,9 @@ pub(crate) fn dual_stack_order(
 pub fn unmarshal_candidate(raw: &str) -> Result<Candidate> {
   let split: Vec<&str> = raw.split_whitespace().collect();
   if split.len() < 8 {
-    return Err(Error::Other(format!(
-      "{:?} ({})",
-      Error::ErrAttributeTooShortIceCandidate,
-      split.len()
-    )));
+    return Err(Error::ErrAttributeTooShortIceCandidate {
+      actual: split.len(),
+    });
   }
 
   // Foundation
@@ -927,10 +920,7 @@ pub fn unmarshal_candidate(raw: &str) -> Result<Candidate> {
   // the bound (its last term is `256 - component`).
   let component: u16 = split[1].parse()?;
   if !(1..=256).contains(&component) {
-    return Err(Error::Other(format!(
-      "{:?}: component {component} is outside 1..=256",
-      Error::ErrParseComponent
-    )));
+    return Err(Error::ErrParseComponent { component });
   }
 
   // Network
@@ -956,10 +946,7 @@ pub fn unmarshal_candidate(raw: &str) -> Result<Candidate> {
 
     if split2[0] == "raddr" {
       if split2.len() < 4 {
-        return Err(Error::Other(format!(
-          "{:?}: incorrect length",
-          Error::ErrParseRelatedAddr
-        )));
+        return Err(Error::ErrParseRelatedAddr);
       }
 
       // RelatedAddress
@@ -975,10 +962,7 @@ pub fn unmarshal_candidate(raw: &str) -> Result<Candidate> {
     for extension in split2.chunks(2) {
       if extension[0] == "tcptype" {
         if extension.len() < 2 {
-          return Err(Error::Other(format!(
-            "{:?}: incorrect length",
-            Error::ErrParseType
-          )));
+          return Err(Error::ErrParseType);
         }
         tcp_type = TcpType::from(extension[1]);
       }
@@ -1061,10 +1045,6 @@ pub fn unmarshal_candidate(raw: &str) -> Result<Candidate> {
         c
       })
     }
-    _ => Err(Error::Other(format!(
-      "{:?} ({})",
-      Error::ErrUnknownCandidateType,
-      typ
-    ))),
+    _ => Err(Error::ErrUnknownCandidateType(typ.to_owned())),
   }
 }

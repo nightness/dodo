@@ -8,7 +8,6 @@ use std::time::Instant;
 
 use sansio::Protocol;
 use shared::TransportContext;
-use shared::error::Error;
 use shared::marshal::Unmarshal;
 
 use super::flow_ssrcs;
@@ -22,6 +21,7 @@ use crate::cc::feedback::CongestionFeedbackFormat;
 use crate::cc::feedback::negotiated_congestion_feedback;
 use crate::cc::feedback_cadence::CongestionFeedbackCadence;
 use crate::cc::feedback_cadence::FeedbackCadence;
+use crate::error::Error;
 use crate::stream_info::StreamInfo;
 
 /// Default interval for sending TWCC feedback.

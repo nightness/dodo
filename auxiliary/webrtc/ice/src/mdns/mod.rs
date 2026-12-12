@@ -9,7 +9,8 @@ use mdns::Mdns;
 use mdns::MdnsConfig;
 /// The limit on mDNS messages one or several agents share (`AgentConfig::multicast_dns_rate_limit`).
 pub use mdns::MdnsRateLimit;
-use shared::error::Result;
+
+use crate::error::Result;
 
 /// Represents the different Multicast modes that ICE can run.
 #[derive(Default, PartialEq, Eq, Debug, Copy, Clone)]

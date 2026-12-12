@@ -3,8 +3,9 @@ use crypto::HashAlgorithm;
 use crypto::RTCCrypto;
 use serde::Deserialize;
 use serde::Serialize;
-use shared::error::Error;
-use shared::error::Result;
+
+use crate::error::Error;
+use crate::error::Result;
 
 /// DTLS certificate fingerprint for authentication.
 ///
@@ -137,7 +138,7 @@ impl TryFrom<&str> for RTCDtlsFingerprint {
         value: fields[1].to_string(),
       })
     } else {
-      Err(Error::Other("invalid fingerprint".to_string()))
+      Err(Error::InvalidFingerprint)
     }
   }
 }
@@ -183,7 +184,7 @@ pub(crate) fn format_fingerprint(digest: &[u8]) -> String {
 /// The value must be colon-separated bytes of two hex digits each, and for a hash function
 /// RFC 8122 defines, as many bytes as its digest has. The hex digits are upper-case (`UHEX`);
 /// `accept_lowercase` also reads lower-case ones, as browsers do
-/// (`SettingEngineBuilder::with_lowercase_fingerprints_accepted`). A fingerprint of a hash
+/// (`DtlsSettings::with_lowercase_fingerprints_accepted`). A fingerprint of a hash
 /// function this endpoint does not know is kept, syntax-checked, and never matches a
 /// certificate.
 pub(crate) fn parse_fingerprint_attribute(
@@ -251,6 +252,33 @@ pub(crate) fn preferred_fingerprints<'a>(
   })
 }
 
+/// CNSA 2.0 fingerprint hash preference: only SHA-384 (preferred) and SHA-512 are accepted;
+/// SHA-256, SHA-224, SHA-1, MD5, and MD2 are rejected.
+const CNSA_2_0_FINGERPRINT_HASHES: [(&str, HashAlgorithm); 2] = [
+  ("sha-384", HashAlgorithm::Sha384),
+  ("sha-512", HashAlgorithm::Sha512),
+];
+
+/// Selects the peer's fingerprints permitted under NSA CNSA 2.0 (`sha-384` preferred, `sha-512`
+/// accepted; `sha-256`, `sha-224`, `sha-1`, `md5`, and `md2` rejected).
+pub(crate) fn preferred_fingerprints_cnsa_2_0<'a>(
+  fingerprints: &'a [RTCDtlsFingerprint],
+  crypto: &dyn RTCCrypto,
+) -> Option<(HashAlgorithm, Vec<&'a RTCDtlsFingerprint>)> {
+  CNSA_2_0_FINGERPRINT_HASHES
+    .iter()
+    .find_map(|&(name, algorithm)| {
+      if !crypto.supports(CryptoAlgorithm::Hash(algorithm)) {
+        return None;
+      }
+      let set: Vec<&RTCDtlsFingerprint> = fingerprints
+        .iter()
+        .filter(|fp| fp.algorithm.eq_ignore_ascii_case(name))
+        .collect();
+      (!set.is_empty()).then_some((algorithm, set))
+    })
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
@@ -277,9 +305,14 @@ mod tests {
         "{name}"
       );
       for wrong in [len - 1, len + 1] {
-        assert_eq!(
-          parse_fingerprint_attribute(&format!("{name} {}", hex(wrong)), false),
-          Err(Error::ErrSessionDescriptionInvalidFingerprint),
+        assert!(
+          matches!(
+            parse_fingerprint_attribute(
+              &format!("{name} {}", hex(wrong)),
+              false
+            ),
+            Err(Error::ErrSessionDescriptionInvalidFingerprint)
+          ),
           "{name} with {wrong} bytes"
         );
       }
@@ -287,9 +320,11 @@ mod tests {
     // The name is case-insensitive, lower-case hex is read only on request, and an
     // unknown function's fingerprint is kept (it is never matched).
     let lowercase = format!("SHA-256 {}", SHA256.to_lowercase());
-    assert_eq!(
-      parse_fingerprint_attribute(&lowercase, false),
-      Err(Error::ErrSessionDescriptionInvalidFingerprint),
+    assert!(
+      matches!(
+        parse_fingerprint_attribute(&lowercase, false),
+        Err(Error::ErrSessionDescriptionInvalidFingerprint)
+      ),
       "UHEX is upper-case"
     );
     assert!(parse_fingerprint_attribute(&lowercase, true).is_ok());
@@ -319,9 +354,11 @@ mod tests {
       &format!("md5 {}", hex(20)),
       "sha3-256 ",
     ] {
-      assert_eq!(
-        parse_fingerprint_attribute(value, true),
-        Err(Error::ErrSessionDescriptionInvalidFingerprint),
+      assert!(
+        matches!(
+          parse_fingerprint_attribute(value, true),
+          Err(Error::ErrSessionDescriptionInvalidFingerprint)
+        ),
         "{value:?}"
       );
     }

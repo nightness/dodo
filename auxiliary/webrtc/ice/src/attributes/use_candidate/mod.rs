@@ -1,5 +1,5 @@
-use shared::error::*;
 use stun::attributes::ATTR_USE_CANDIDATE;
+use stun::error::*;
 use stun::message::*;
 
 /// Represents USE-CANDIDATE attribute.

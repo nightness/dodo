@@ -2,11 +2,12 @@ use bytes::Buf;
 use bytes::BufMut;
 use serde::Deserialize;
 use serde::Serialize;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
+
+use crate::error::Error;
+use crate::error::Result;
 
 // transport-wide sequence
 /// The extension's encoded size in bytes.
@@ -32,6 +33,8 @@ pub struct TransportCcExtension {
 }
 
 impl Unmarshal for TransportCcExtension {
+  type Error = crate::Error;
+
   /// Unmarshal parses the passed byte slice and stores the result in the members
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where
@@ -57,6 +60,8 @@ impl MarshalSize for TransportCcExtension {
 }
 
 impl Marshal for TransportCcExtension {
+  type Error = crate::Error;
+
   /// Marshal serializes the members to buffer
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if buf.remaining_mut() < TRANSPORT_CC_EXTENSION_SIZE {

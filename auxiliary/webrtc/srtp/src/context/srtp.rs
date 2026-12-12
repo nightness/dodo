@@ -1,10 +1,10 @@
 use bytes::BytesMut;
-use shared::error::Error;
-use shared::error::Result;
 
 use super::*;
 use crate::cipher::RtpHeaderMeta;
 use crate::cryptex;
+use crate::error::Error;
+use crate::error::Result;
 
 impl Context {
   /// Bytes appended to an RTP packet when protected under the current sending key
@@ -122,11 +122,10 @@ impl Context {
                 ssrc: header.ssrc,
               });
           }
-          return Err(Error::Other(format!(
-            "SRTP packet (SSRC {}, sequence number {}) carries CSRCs or header \
-                         extensions without Cryptex, which is required",
-            header.ssrc, header.sequence_number
-          )));
+          return Err(Error::CryptexRequiredInbound {
+            ssrc: header.ssrc,
+            sequence_number: header.sequence_number,
+          });
         }
         _ => cipher.decrypt_rtp_in_place(buf, header, roc, options)?,
       }
@@ -162,11 +161,10 @@ impl Context {
                 ssrc: header.ssrc,
               });
           }
-          return Err(Error::Other(format!(
-            "SRTP packet (SSRC {}, sequence number {}) carries CSRCs or header \
-                         extensions without Cryptex, which is required",
-            header.ssrc, header.sequence_number
-          )));
+          return Err(Error::CryptexRequiredInbound {
+            ssrc: header.ssrc,
+            sequence_number: header.sequence_number,
+          });
         }
         _ => cipher.decrypt_rtp_in_place(buf, header, roc, options)?,
       }
@@ -259,11 +257,10 @@ impl Context {
               ssrc: header.ssrc,
             });
         }
-        return Err(Error::Other(format!(
-          "SRTP packet (SSRC {}, sequence number {}) carries CSRCs or header \
-                     extensions without Cryptex, which is required",
-          header.ssrc, header.sequence_number
-        )));
+        return Err(Error::CryptexRequiredInbound {
+          ssrc: header.ssrc,
+          sequence_number: header.sequence_number,
+        });
       }
       _ => cipher.decrypt_rtp(encrypted, header, roc, options)?,
     };
@@ -379,11 +376,10 @@ impl Context {
         && self.cryptex.require
         && cryptex::carries_csrcs_or_extension(buf)
       {
-        return Err(Error::Other(format!(
-          "RTP packet (SSRC {}, sequence number {}) has CSRCs or a header extension that \
-                     Cryptex, which is required, cannot protect",
-          header.ssrc, header.sequence_number
-        )));
+        return Err(Error::CryptexRequiredOutbound {
+          ssrc: header.ssrc,
+          sequence_number: header.sequence_number,
+        });
       }
       let header_extensions = self.encrypted_header_extensions;
       let master_key = &mut self.keys[key];
@@ -457,11 +453,10 @@ impl Context {
       && self.cryptex.require
       && cryptex::carries_csrcs_or_extension(buf)
     {
-      return Err(Error::Other(format!(
-        "RTP packet (SSRC {}, sequence number {}) has CSRCs or a header extension that \
-                 Cryptex, which is required, cannot protect",
-        header.ssrc, header.sequence_number
-      )));
+      return Err(Error::CryptexRequiredOutbound {
+        ssrc: header.ssrc,
+        sequence_number: header.sequence_number,
+      });
     }
 
     match again {

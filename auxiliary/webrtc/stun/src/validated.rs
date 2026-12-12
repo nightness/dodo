@@ -74,9 +74,9 @@ use std::fmt;
 use std::ops::Deref;
 
 use crypto::RTCCrypto;
-use shared::error::*;
 
 use crate::attributes::*;
+use crate::error::*;
 use crate::error_code::CODE_UNKNOWN_ATTRIBUTE;
 use crate::fingerprint::FINGERPRINT;
 use crate::integrity::IntegrityAlgorithm;

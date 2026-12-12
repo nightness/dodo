@@ -2,11 +2,10 @@
 
 use std::fmt;
 
-use shared::error::Result;
-
 use super::Fmtp;
 use super::Msid;
 use super::TypedAttribute;
+use crate::error::Result;
 use crate::grammar::syntax;
 use crate::grammar::{self};
 
@@ -73,6 +72,8 @@ impl Ssrc {
     self.value_if("msid").map(Msid::parse)
   }
 }
+
+impl crate::attribute::sealed::Sealed for Ssrc {}
 
 impl TypedAttribute for Ssrc {
   const NAME: &'static str = "ssrc";
@@ -146,6 +147,8 @@ pub struct SsrcGroup {
   /// media stream).
   pub ssrcs: Vec<u32>,
 }
+
+impl crate::attribute::sealed::Sealed for SsrcGroup {}
 
 impl TypedAttribute for SsrcGroup {
   const NAME: &'static str = "ssrc-group";

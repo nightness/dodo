@@ -5,7 +5,6 @@ use std::collections::VecDeque;
 use std::time::Instant;
 
 use sansio::Protocol;
-use shared::error::Error;
 use shared::marshal::MarshalSize;
 
 use super::encoder::FlexFec03Encoder;
@@ -18,6 +17,7 @@ use crate::cc::fec_rate::FecRate;
 use crate::cc::probe::FEC_PROBE_FILLER_ANNOUNCE_INTERVAL;
 use crate::cc::probe::FEC_PROBE_MAX_REPAIR_PACKETS;
 use crate::cc::probe::FEC_PROBE_SOURCE_PACKETS;
+use crate::error::Error;
 use crate::stream_info::StreamInfo;
 use crate::wire_image::WireImageTap;
 use crate::wire_image::WireImages;

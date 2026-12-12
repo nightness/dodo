@@ -1,10 +1,9 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use shared::error::Result;
-
 use super::name::*;
 use super::*;
+use crate::error::Result;
 
 // A question is a DNS query.
 #[derive(Default, Debug, PartialEq, Eq, Clone)]

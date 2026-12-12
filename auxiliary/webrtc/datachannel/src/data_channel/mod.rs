@@ -18,10 +18,10 @@ use bytes::BytesMut;
 use log::debug;
 use sctp::PayloadProtocolIdentifier;
 use sctp::ReliabilityType;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::*;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::message::message_channel_ack::*;
 use crate::message::message_channel_close::*;
 use crate::message::message_channel_open::*;

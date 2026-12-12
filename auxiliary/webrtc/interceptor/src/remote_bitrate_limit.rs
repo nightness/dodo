@@ -7,7 +7,6 @@ use std::time::Instant;
 
 use sansio::Protocol;
 use shared::TransportContext;
-use shared::error::Error;
 
 use crate::Attribute;
 use crate::AttributedPacket;
@@ -15,6 +14,7 @@ use crate::Interceptor;
 use crate::Packet;
 use crate::StreamInfo;
 use crate::TaggedPacket;
+use crate::error::Error;
 
 /// Where [`RemoteBitrateLimitInterceptor`] goes in a chain: between the congestion controller
 /// ([`Slot::CongestionControl`](crate::Slot::CongestionControl), which announces the

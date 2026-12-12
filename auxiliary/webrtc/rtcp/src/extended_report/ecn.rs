@@ -89,6 +89,8 @@ impl MarshalSize for EcnSummaryReportBlock {
 }
 
 impl Marshal for EcnSummaryReportBlock {
+  type Error = crate::Error;
+
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if buf.remaining_mut() < self.marshal_size() {
       return Err(Error::BufferTooShort);
@@ -108,6 +110,8 @@ impl Marshal for EcnSummaryReportBlock {
 }
 
 impl Unmarshal for EcnSummaryReportBlock {
+  type Error = crate::Error;
+
   /// Decodes the block. "Receivers MUST discard reports where the block length is not a
   /// multiple of five, since these cannot be valid": such a block is refused (and kept as
   /// an unknown block by [`ExtendedReport`]); the reserved octet is ignored.

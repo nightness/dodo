@@ -1,6 +1,6 @@
 use std::fmt;
 
-use shared::error::*;
+use crate::error::*;
 
 // SCHEME definitions from RFC 7064 Section 3.2.
 

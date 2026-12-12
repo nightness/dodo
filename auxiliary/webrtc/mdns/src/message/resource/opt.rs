@@ -1,7 +1,6 @@
-use shared::error::Result;
-use shared::error::*;
-
 use super::*;
+use crate::error::Result;
+use crate::error::*;
 use crate::message::packer::*;
 
 // An OPTResource is an OPT pseudo Resource record.

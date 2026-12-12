@@ -1,7 +1,6 @@
 use std::fmt;
 use std::net::SocketAddr;
 
-use shared::error::Error;
 use stun::addr::MappedAddress;
 use stun::alternate::TryAlternate;
 use stun::attributes::ATTR_ALTERNATE_SERVER;
@@ -11,6 +10,8 @@ use stun::error_code::ErrorCodeAttribute;
 use stun::message::Getter;
 use stun::uattrs::UnknownAttributes;
 use stun::validated::ValidatedMessage;
+
+use crate::error::Error;
 
 /// An error response from the server: its code and what a client acts on with it.
 #[derive(Clone, PartialEq, Eq)]
@@ -53,7 +54,7 @@ impl fmt::Display for ErrorResponse {
 }
 
 /// Why a TURN request did not do what it asked.
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
 #[non_exhaustive]
 pub enum RequestError {
   /// The server answered with this error response.
@@ -83,10 +84,10 @@ impl RequestError {
   pub(crate) fn of(res: &ValidatedMessage) -> Self {
     let mut code = ErrorCodeAttribute::default();
     if let Err(err) = code.get_from(res) {
-      return Self::Failed(Error::Other(format!(
-        "{} without ERROR-CODE: {err}",
-        res.typ
-      )));
+      return Self::Failed(Error::MissingErrorCode {
+        message_type: res.typ,
+        source: err,
+      });
     }
     let mut alternate = MappedAddress::default();
     let alternate_server = alternate
@@ -118,14 +119,23 @@ impl fmt::Display for RequestError {
   }
 }
 
-impl std::error::Error for RequestError {}
+impl std::error::Error for RequestError {
+  fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+    match self {
+      Self::Rejected(_) => None,
+      Self::Failed(err) => Some(err),
+    }
+  }
+}
 
 impl From<RequestError> for Error {
-  /// The error itself when there is one, the server's code and reason as text otherwise.
+  /// The error itself when there is one, or [`Error::ServerRejected`] otherwise.
   fn from(err: RequestError) -> Self {
     match err {
       RequestError::Failed(err) => err,
-      RequestError::Rejected(response) => Error::Other(response.to_string()),
+      RequestError::Rejected(response) => {
+        Error::ServerRejected(Box::new(response))
+      }
     }
   }
 }

@@ -7,7 +7,6 @@ use crypto::SecretVec;
 use rkyv::Archive;
 use rkyv::Deserialize;
 use rkyv::Serialize;
-use shared::error::*;
 use zeroize::Zeroize;
 
 use super::cipher_suite::*;
@@ -18,6 +17,7 @@ use super::extension::extension_use_srtp::SrtpProtectionProfile;
 use super::handshake::handshake_random::*;
 use super::prf::*;
 use super::signature_hash_algorithm::SignatureHashAlgorithm;
+use crate::error::*;
 
 /// DTLS-1.2 handshake, ticket and 0-RTT staging state on [`State`].
 ///
@@ -502,7 +502,8 @@ impl State {
   pub fn marshal_binary(&self) -> Result<Vec<u8>> {
     let serialized = self.serialize()?;
 
-    let error = |err: rkyv::rancor::Error| Error::Other(err.to_string());
+    let error =
+      |err: rkyv::rancor::Error| Error::StateSerialization(err.to_string());
     let length = rkyv::api::high::to_bytes_in::<_, rkyv::rancor::Error>(
       &serialized,
       SerializedLength(0),
@@ -530,7 +531,7 @@ impl State {
         .and_then(rkyv::deserialize)
       {
         Ok(dec) => dec,
-        Err(err) => return Err(Error::Other(err.to_string())),
+        Err(err) => return Err(Error::StateSerialization(err.to_string())),
       };
     self.deserialize(&serialized)?;
     self.init_cipher_suite()?;

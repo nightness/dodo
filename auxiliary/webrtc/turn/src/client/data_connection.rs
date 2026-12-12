@@ -13,8 +13,6 @@ use shared::TaggedBytesMut;
 use shared::TransportContext;
 use shared::TransportMessage;
 use shared::TransportProtocol;
-use shared::error::Error;
-use shared::error::Result;
 use stun::error_code::*;
 use stun::fingerprint::FINGERPRINT;
 use stun::message::*;
@@ -25,6 +23,8 @@ use super::RequestError;
 use super::credential::Checked;
 use super::credential::Credential;
 use super::validator;
+use crate::error::Error;
+use crate::error::Result;
 use crate::proto::connid::ConnectionId;
 
 /// How long the ConnectionBind may go unanswered. The server gives a new peer connection 30
@@ -32,7 +32,7 @@ use crate::proto::connid::ConnectionId;
 pub const CONNECTION_BIND_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// What a [`DataConnection`] reports.
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
 #[non_exhaustive]
 pub enum DataConnectionEvent {
   /// The server accepted the ConnectionBind: the connection now carries the peer's bytes
@@ -253,8 +253,8 @@ impl DataConnection {
       let mut msg = Message::new();
       msg.raw = raw.to_vec();
       if let Err(err) = msg.decode() {
-        self.fail(RequestError::Failed(Error::Other(err.to_string())));
-        return Err(err);
+        self.fail(RequestError::Failed(Error::DecodeFailed(err.to_string())));
+        return Err(err.into());
       }
       // Only the answer to the request that is out counts; a response to one that was
       // sent again, or anything else, is passed over.
@@ -295,7 +295,7 @@ impl DataConnection {
           return Ok(());
         }
         Err(rejection) => {
-          self.fail(RequestError::Failed(Error::Other(rejection.to_string())));
+          self.fail(RequestError::Failed(Error::StunRejected(rejection)));
           return Ok(());
         }
       };

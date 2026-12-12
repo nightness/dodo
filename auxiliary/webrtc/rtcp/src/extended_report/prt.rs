@@ -93,6 +93,8 @@ impl MarshalSize for PacketReceiptTimesReportBlock {
 }
 
 impl Marshal for PacketReceiptTimesReportBlock {
+  type Error = crate::Error;
+
   /// marshal_to encodes the PacketReceiptTimesReportBlock in binary
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if buf.remaining_mut() < self.marshal_size() {
@@ -115,6 +117,8 @@ impl Marshal for PacketReceiptTimesReportBlock {
 }
 
 impl Unmarshal for PacketReceiptTimesReportBlock {
+  type Error = crate::Error;
+
   /// Unmarshal decodes the PacketReceiptTimesReportBlock from binary
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where

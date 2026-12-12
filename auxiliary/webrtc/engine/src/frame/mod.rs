@@ -57,9 +57,9 @@ use rtcp::payload_feedbacks::full_intra_request::FullIntraRequest;
 use rtcp::payload_feedbacks::picture_loss_indication::PictureLossIndication;
 use rtp::codec::dependency_descriptor::DEPENDENCY_DESCRIPTOR_URI;
 use rtp::codec::svc::ScalabilityMode;
-use shared::error::Error;
-use shared::error::Result;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::media_stream::MediaStreamTrackId;
 use crate::peer_connection::RTCPeerConnection;
 use crate::peer_connection::event::RTCPeerConnectionEvent;
@@ -110,9 +110,7 @@ impl FrameSender {
     sender: RTCRtpSenderId,
   ) -> Result<Self> {
     let vp8_ignore_partitions = pc.media_engine.vp8_ignore_partitions;
-    let mut s = pc
-      .rtp_sender(sender)
-      .ok_or_else(|| Error::Other("no such RTP sender".to_owned()))?;
+    let mut s = pc.rtp_sender(sender).ok_or(Error::ErrRTPSenderNotExisted)?;
     let expansion = s.max_packet_expansion();
     let parameters = s.get_parameters().clone();
     let (codec, negotiated) = parameters
@@ -234,7 +232,7 @@ impl FrameSender {
     e.packetizer.set_scalability_mode(mode, resolution)?;
     let mut s = pc
       .rtp_sender(self.sender)
-      .ok_or_else(|| Error::Other("no such RTP sender".to_owned()))?;
+      .ok_or(Error::ErrRTPSenderNotExisted)?;
     s.set_configured_scalability_mode(encoding, mode.map(|m| m.as_str()))
   }
 
@@ -261,7 +259,7 @@ impl FrameSender {
     let count = packets.len();
     let mut s = pc
       .rtp_sender(self.sender)
-      .ok_or_else(|| Error::Other("no such RTP sender".to_owned()))?;
+      .ok_or(Error::ErrRTPSenderNotExisted)?;
     for packet in packets {
       s.write_rtp(now, packet)?;
     }
@@ -361,7 +359,7 @@ impl FrameReceiver {
   ) -> Result<Self> {
     let mut r = pc
       .rtp_receiver(receiver)
-      .ok_or_else(|| Error::Other("no such RTP receiver".to_owned()))?;
+      .ok_or(Error::ErrRTPReceiverNotExisted)?;
     let track = r.track().track_id().clone();
     let parameters = r.get_parameters().rtp_parameters.clone();
     let mut codecs = BTreeMap::new();
@@ -495,7 +493,7 @@ impl FrameReceiver {
     if count > 0 {
       let mut r = pc
         .rtp_receiver(self.receiver)
-        .ok_or_else(|| Error::Other("no such RTP receiver".to_owned()))?;
+        .ok_or(Error::ErrRTPReceiverNotExisted)?;
       r.write_rtcp(now, packets)?;
       self.requests_sent += count as u64;
     }

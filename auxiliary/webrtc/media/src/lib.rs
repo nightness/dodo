@@ -46,6 +46,8 @@
 
 /// Audio sample types and multi-channel buffers.
 pub mod audio;
+/// Typed errors returned by `rtci-media` readers, writers, packetizers, and buffers.
+pub mod error;
 pub mod frame;
 /// Container readers and writers, plus RTP sample reassembly.
 pub mod io;
@@ -56,6 +58,8 @@ use std::time::Duration;
 use std::time::Instant;
 
 use bytes::Bytes;
+pub use error::Error;
+pub use error::Result;
 
 /// A Sample contains encoded media and timing information
 #[derive(Debug)]

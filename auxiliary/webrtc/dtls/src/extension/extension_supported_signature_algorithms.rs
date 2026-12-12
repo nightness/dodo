@@ -37,8 +37,7 @@ impl ExtensionSupportedSignatureAlgorithms {
       2 * self.signature_hash_algorithms.len() as u16,
     )?;
     for v in &self.signature_hash_algorithms {
-      writer.write_u8(v.hash as u8)?;
-      writer.write_u8(v.signature as u8)?;
+      writer.write_u16::<BigEndian>(v.scheme_code())?;
     }
 
     Ok(writer.flush()?)
@@ -55,10 +54,9 @@ impl ExtensionSupportedSignatureAlgorithms {
     let algorithm_count = reader.read_u16::<BigEndian>()? as usize / 2;
     let mut signature_hash_algorithms = vec![];
     for _ in 0..algorithm_count {
-      let hash = reader.read_u8()?.into();
-      let signature = reader.read_u8()?.into();
+      let code = reader.read_u16::<BigEndian>()?;
       signature_hash_algorithms
-        .push(SignatureHashAlgorithm { hash, signature });
+        .push(SignatureHashAlgorithm::from_scheme_code(code));
     }
 
     Ok(ExtensionSupportedSignatureAlgorithms {

@@ -12,6 +12,7 @@ path = "src/lib.rs"
 [features]
 default = ["crypto-aws-lc-rs"]
 "crypto-aws-lc-rs" = ["dep:aws-lc-rs", "dep:aes", "dep:ctr", "dep:ccm", "dep:md-5", "dep:sha1"]
+"crypto-aws-lc-fips" = ["crypto-aws-lc-rs", "aws-lc-rs/fips"]
 deterministic = ["dep:shared", "shared/deterministic"]
 
 [dependencies]

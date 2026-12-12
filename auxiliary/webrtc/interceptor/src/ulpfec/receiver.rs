@@ -7,7 +7,6 @@ use std::time::Instant;
 
 use bytes::Bytes;
 use sansio::Protocol;
-use shared::error::Error;
 
 use super::decoder::UlpfecDecoder;
 use super::decoder::UlpfecDecoderStats;
@@ -21,6 +20,7 @@ use crate::AttributedPacket;
 use crate::Interceptor;
 use crate::Packet;
 use crate::TaggedPacket;
+use crate::error::Error;
 use crate::stream_info::StreamInfo;
 
 /// Marks an RTP packet that carried only FEC in a RED stream.

@@ -11,16 +11,19 @@ use std::io::Read;
 use std::io::Write;
 use std::sync::Arc;
 
-use shared::error::Error;
-use shared::error::Result;
+use shared::stream::StreamError;
 use shared::stream::StreamLayer;
+use shared::stream::StreamResult;
+
+use crate::error::Result;
 
 /// The ALPN protocol id of TURN (RFC 7443 section 3).
 pub const ALPN_STUN_TURN: &[u8] = b"stun.turn";
 
 /// How the engine's TURN-over-TLS connections verify the server
-/// (`SettingEngineBuilder::with_turn_tls`).
+/// (`TurnSettings::with_tls`).
 #[derive(Clone, Default)]
+#[non_exhaustive]
 pub struct TurnTlsConfig {
   /// Trusted roots.
   pub roots: Option<Arc<rustls::RootCertStore>>,
@@ -62,10 +65,10 @@ pub(crate) fn rustls_provider() -> Option<Arc<rustls::crypto::CryptoProvider>> {
 }
 
 /// [`rustls_provider`], preferring SecP384r1MLKEM1024 when `prefer_post_quantum_1024`
-/// (`SettingEngineBuilder::with_prefer_post_quantum_1024`): the groups
+/// (`DtlsSettings::with_prefer_post_quantum_1024`): the groups
 /// `[SecP384r1MLKEM1024, X25519MLKEM768, X25519, secp256r1, secp384r1]`, with key shares for
 /// both hybrids (`rtci_dtls::rustls_provider`). With `require_post_quantum`
-/// (`SettingEngineBuilder::with_require_post_quantum_key_exchange`) the groups are retained to
+/// (`DtlsSettings::with_require_post_quantum_key_exchange`) the groups are retained to
 /// the two hybrids, in that order ([`hybrids_only`]), the process default's too: one without them has no group left, and no TLS configuration is
 /// made on it.
 pub(crate) fn rustls_provider_with(
@@ -168,6 +171,82 @@ pub(crate) fn aws_lc_rs_rustls_provider_with(
 }
 
 impl TurnTlsConfig {
+  /// Creates an empty `TurnTlsConfig` (no trusted roots; TLS 1.2 + TLS 1.3 offered).
+  pub fn new() -> Self {
+    Self::default()
+  }
+
+  /// Adds a single DER-encoded X.509 root certificate to the trusted root store.
+  ///
+  /// Prefer this or [`Self::with_root_certs_pem`] over [`Self::with_rustls_roots`] so your
+  /// crate does not need a direct dependency on `rustls`.
+  pub fn with_root_cert_der(mut self, der: Vec<u8>) -> Result<Self> {
+    let mut store = self
+      .roots
+      .map(Arc::unwrap_or_clone)
+      .unwrap_or_else(rustls::RootCertStore::empty);
+    store.add(rustls::pki_types::CertificateDer::from(der))?;
+    self.roots = Some(Arc::new(store));
+    Ok(self)
+  }
+
+  /// Parses one or more PEM-encoded `CERTIFICATE` blocks and adds them to the trusted root
+  /// store.
+  ///
+  /// Prefer this or [`Self::with_root_cert_der`] over [`Self::with_rustls_roots`] so your
+  /// crate does not need a direct dependency on `rustls`.
+  pub fn with_root_certs_pem(mut self, pem_bundle: &str) -> Result<Self> {
+    let blocks = pem::parse_many(pem_bundle)?;
+    let mut store = self
+      .roots
+      .map(Arc::unwrap_or_clone)
+      .unwrap_or_else(rustls::RootCertStore::empty);
+    for block in blocks {
+      if block.tag() == "CERTIFICATE" {
+        store.add(rustls::pki_types::CertificateDer::from(
+          block.into_contents(),
+        ))?;
+      }
+    }
+    self.roots = Some(Arc::new(store));
+    Ok(self)
+  }
+
+  /// Enables or disables using the Mozilla roots from `webpki-roots` when neither explicit
+  /// roots nor a custom verifier are configured (requires the `turn-tls-webpki-roots`
+  /// Cargo feature).
+  pub fn with_webpki_roots(mut self, enabled: bool) -> Self {
+    self.webpki_roots = enabled;
+    self
+  }
+
+  /// When `true`, offers TLS 1.3 only (omitting TLS 1.2 fallback).
+  pub fn with_disable_tls12(mut self, disable: bool) -> Self {
+    self.disable_tls12 = disable;
+    self
+  }
+
+  /// Escape hatch: supplies a pre-built `rustls::RootCertStore` directly.
+  ///
+  /// Prefer [`Self::with_root_cert_der`] or [`Self::with_root_certs_pem`] to avoid coupling
+  /// to a specific `rustls` minor version.
+  pub fn with_rustls_roots(
+    mut self,
+    roots: Arc<rustls::RootCertStore>,
+  ) -> Self {
+    self.roots = Some(roots);
+    self
+  }
+
+  /// Escape hatch: supplies a custom `rustls` `ServerCertVerifier` directly.
+  pub fn with_rustls_verifier(
+    mut self,
+    verifier: Arc<dyn rustls::client::danger::ServerCertVerifier>,
+  ) -> Self {
+    self.verifier = Some(verifier);
+    self
+  }
+
   /// The rustls client configuration, or `None` when nothing could verify a server.
   pub(crate) fn client_config(
     &self,
@@ -176,13 +255,28 @@ impl TurnTlsConfig {
   }
 
   /// The rustls client configuration, preferring SecP384r1MLKEM1024 when
-  /// `prefer_post_quantum_1024` and requiring a hybrid post-quantum key exchange when
-  /// `require_post_quantum` (the hybrids alone, TLS 1.3 alone: [`rustls_provider_with`]), or
-  /// `None` when nothing could verify a server.
+  /// `prefer_post_quantum_1024`, requiring a hybrid post-quantum key exchange when
+  /// `require_post_quantum` (the hybrids alone, TLS 1.3 alone: [`rustls_provider_with`]),
+  /// or `None` when nothing could verify a server.
   pub(crate) fn client_config_with(
     &self,
     prefer_post_quantum_1024: bool,
     require_post_quantum: bool,
+  ) -> Result<Option<Arc<rustls::ClientConfig>>> {
+    self.client_config_for_policy(
+      prefer_post_quantum_1024,
+      require_post_quantum,
+      false,
+    )
+  }
+
+  /// Like [`Self::client_config_with`], and when `cnsa_2_0` is `true`, restricts TURN-over-TLS
+  /// to TLS 1.3 + `SecP384r1MLKEM1024` + `TLS13_AES_256_GCM_SHA384` only.
+  pub(crate) fn client_config_for_policy(
+    &self,
+    prefer_post_quantum_1024: bool,
+    require_post_quantum: bool,
+    cnsa_2_0: bool,
   ) -> Result<Option<Arc<rustls::ClientConfig>>> {
     if self.verifier.is_none()
       && self.roots.is_none()
@@ -190,12 +284,23 @@ impl TurnTlsConfig {
     {
       return Ok(None);
     }
-    let Some(provider) =
+    let Some(provider) = (if cnsa_2_0 {
+      #[cfg(feature = "crypto-aws-lc-rs")]
+      {
+        Some(Arc::new(dtls::rustls_provider::cnsa_2_0_crypto_provider(
+                    dtls::rustls_provider::aws_lc_rs_crypto_provider_prefer_post_quantum_1024(),
+                )))
+      }
+      #[cfg(not(feature = "crypto-aws-lc-rs"))]
+      {
+        None
+      }
+    } else {
       rustls_provider_with(prefer_post_quantum_1024, require_post_quantum)
-    else {
+    }) else {
       return Ok(None);
     };
-    self.client_config_versions(provider, require_post_quantum)
+    self.client_config_versions(provider, require_post_quantum || cnsa_2_0)
   }
 
   /// The rustls client configuration on `provider`, or `None` when nothing could verify a
@@ -221,8 +326,7 @@ impl TurnTlsConfig {
         &[&rustls::version::TLS13, &rustls::version::TLS12]
       };
     let builder = rustls::ClientConfig::builder_with_provider(provider)
-      .with_protocol_versions(versions)
-      .map_err(|e| Error::Other(format!("TURN TLS versions: {e}")))?;
+      .with_protocol_versions(versions)?;
     let mut config = if let Some(verifier) = &self.verifier {
       builder
         .dangerous()
@@ -267,12 +371,8 @@ impl TlsLayer {
     config: Arc<rustls::ClientConfig>,
     server_name: &str,
   ) -> Result<Self> {
-    let name = rustls::pki_types::ServerName::try_from(server_name.to_owned())
-      .map_err(|e| {
-        Error::Other(format!("TURN TLS server name {server_name}: {e}"))
-      })?;
-    let conn = rustls::ClientConnection::new(config, name)
-      .map_err(|e| Error::Other(format!("TURN TLS: {e}")))?;
+    let name = rustls::pki_types::ServerName::try_from(server_name.to_owned())?;
+    let conn = rustls::ClientConnection::new(config, name)?;
     Ok(Self {
       conn,
       peer_closed: false,
@@ -280,18 +380,20 @@ impl TlsLayer {
   }
 }
 
-fn tls_error(e: impl std::fmt::Display) -> Error {
-  Error::Other(format!("TURN TLS: {e}"))
+fn tls_stream_error(
+  e: impl std::error::Error + Send + Sync + 'static,
+) -> StreamError {
+  StreamError::Layer(Box::new(e))
 }
 
 impl StreamLayer for TlsLayer {
-  fn receive(&mut self, mut data: &[u8]) -> Result<()> {
+  fn receive(&mut self, mut data: &[u8]) -> StreamResult<()> {
     while !data.is_empty() {
-      let n = self.conn.read_tls(&mut data).map_err(tls_error)?;
+      let n = self.conn.read_tls(&mut data)?;
       if n == 0 {
         break;
       }
-      let state = self.conn.process_new_packets().map_err(tls_error)?;
+      let state = self.conn.process_new_packets().map_err(tls_stream_error)?;
       if state.peer_has_closed() {
         self.peer_closed = true;
       }
@@ -299,7 +401,7 @@ impl StreamLayer for TlsLayer {
     Ok(())
   }
 
-  fn read_plaintext(&mut self, out: &mut Vec<u8>) -> Result<()> {
+  fn read_plaintext(&mut self, out: &mut Vec<u8>) -> StreamResult<()> {
     let mut buf = [0u8; 16 * 1024];
     loop {
       match self.conn.reader().read(&mut buf) {
@@ -311,7 +413,7 @@ impl StreamLayer for TlsLayer {
           self.peer_closed = true;
           break;
         }
-        Err(e) => return Err(tls_error(e)),
+        Err(e) => return Err(StreamError::Io(e)),
       }
     }
     Ok(())
@@ -321,13 +423,14 @@ impl StreamLayer for TlsLayer {
     !self.conn.is_handshaking()
   }
 
-  fn send(&mut self, plaintext: &[u8]) -> Result<()> {
-    self.conn.writer().write_all(plaintext).map_err(tls_error)
+  fn send(&mut self, plaintext: &[u8]) -> StreamResult<()> {
+    self.conn.writer().write_all(plaintext)?;
+    Ok(())
   }
 
-  fn write_wire(&mut self, out: &mut Vec<u8>) -> Result<()> {
+  fn write_wire(&mut self, out: &mut Vec<u8>) -> StreamResult<()> {
     while self.conn.wants_write() {
-      self.conn.write_tls(out).map_err(tls_error)?;
+      self.conn.write_tls(out)?;
     }
     Ok(())
   }

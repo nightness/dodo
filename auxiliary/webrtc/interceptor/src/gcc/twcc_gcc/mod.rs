@@ -84,7 +84,6 @@ use std::sync::Mutex;
 
 use rtcp::transport_feedbacks::transport_layer_cc::TransportLayerCc;
 use sansio::Protocol;
-use shared::error::Error;
 
 use crate::Interceptor;
 use crate::Packet;
@@ -93,6 +92,7 @@ use crate::cc::estimator::EstimatorStats;
 use crate::cc::interceptor::CongestionControlBuilder;
 use crate::cc::interceptor::CongestionControlHandle;
 use crate::cc::interceptor::CongestionControlInterceptor;
+use crate::error::Error;
 use crate::gcc::estimator::DEFAULT_INITIAL_BITRATE;
 use crate::gcc::estimator::Gcc;
 use crate::gcc::rate_control::ReceivedRateBound;
@@ -1182,7 +1182,7 @@ mod tests {
     type Rout = TaggedPacket;
     type Wout = TaggedPacket;
     type Eout = ();
-    type Error = shared::error::Error;
+    type Error = crate::Error;
     type Time = Instant;
 
     fn handle_read(&mut self, msg: TaggedPacket) -> Result<(), Self::Error> {

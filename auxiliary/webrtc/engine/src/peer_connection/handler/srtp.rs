@@ -6,8 +6,6 @@ use std::time::Instant;
 use interceptor::Packet;
 use log::debug;
 use log::warn;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
@@ -16,6 +14,8 @@ use srtp::context::Context;
 use srtp::cryptex::Cryptex;
 use srtp::header_extension::EncryptedHeaderExtensions;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::peer_connection::cryptex::RTCRtpHeaderEncryptionPolicy;
 use crate::peer_connection::event::DeferredSrtpKeys;
 use crate::peer_connection::event::RTCEventInternal;
@@ -95,7 +95,7 @@ pub(crate) struct SrtpHandlerContext {
   /// The newest instant a read or write carried, for the events the contexts raise.
   pub(crate) now: Option<Instant>,
   /// Received RTCP is held to RFC 3550 Appendix A.2 and section 6.4.1
-  /// (`SettingEngineBuilder::with_strict_rtcp_validity`).
+  /// (`MediaSettings::with_strict_rtcp_validity`).
   pub(crate) strict_rtcp_validity: bool,
   /// Reduced-size RTCP was negotiated (RFC 5506): under the strict form a datagram need
   /// not start with an SR or RR.
@@ -136,7 +136,7 @@ fn validate_received_rtcp_raw(
       rtcp::compound_packet::validate_compound_headers(decrypted)?;
     }
   }
-  interceptor::rtcp_wire::validate_rtcp_framing(decrypted)
+  Ok(interceptor::rtcp_wire::validate_rtcp_framing(decrypted)?)
 }
 
 /// Parses a decrypted RTCP datagram for the chain.
@@ -165,7 +165,7 @@ pub(crate) fn parse_received_rtcp(
   }
   let packets = rtcp::packet::unmarshal_lenient(&mut &decrypted[..])?;
   if packets.is_empty() {
-    return Err(Error::Other("empty rtcp_packets".to_string()));
+    return Err(Error::EmptyRtcpPackets);
   }
   Ok(packets)
 }
@@ -321,7 +321,7 @@ impl SrtpHandlerContext {
     let context = self
       .remote_srtp_context
       .as_mut()
-      .ok_or_else(|| Error::Other("no inbound SRTP context".to_owned()))?;
+      .ok_or(Error::NoInboundSrtpContext)?;
     let plain = if rtcp {
       context.decrypt_rtcp(message)?
     } else {
@@ -567,7 +567,7 @@ impl<'a> SrtpHandler<'a> {
         .ctx
         .remote_srtp_context
         .as_mut()
-        .ok_or_else(|| Error::Other("no inbound SRTP context".to_owned()))?;
+        .ok_or(Error::NoInboundSrtpContext)?;
       let packet = if rtcp {
         context.decrypt_rtcp_in_place(&mut message)?;
         validate_received_rtcp_raw(
@@ -761,7 +761,7 @@ impl<'a> SrtpHandler<'a> {
       }
     }
     // The DTLS server's re-keying threshold: a thirty-second of a key's lifetime left
-    // (`SettingEngineBuilder::with_srtp_rekeying_dtls_client_first`), once per key set.
+    // (`SrtpSettings::with_rekeying_dtls_client_first`), once per key set.
     if self.ctx.rekeying_due_unreported() {
       self.ctx.rekeying_due_reported = true;
       events.push(RTCEventInternal::SrtpRekeyingDue);
@@ -799,7 +799,7 @@ impl<'a> SrtpHandler<'a> {
       let encrypted = match message {
         RTPMessage::RawRtcp(mut buf) => {
           if buf.is_empty() {
-            return Err(Error::Other("empty rtcp_packets".to_string()));
+            return Err(Error::EmptyRtcpPackets);
           }
           let send_slab =
             &mut self.ctx.active.get_or_insert_with(Box::default).send_slab;
@@ -818,20 +818,20 @@ impl<'a> SrtpHandler<'a> {
               send_slab.extend_from_slice(&buf);
               if let Err(err) = context.encrypt_rtcp_in_place(send_slab) {
                 send_slab.clear();
-                return Err(err);
+                return Err(err.into());
               }
               send_slab.split()
             }
           } else {
-            return Err(Error::Other(format!(
-              "local_srp_context is not set yet for rtcp_packet {:?}",
-              msg.transport.peer_addr
-            )));
+            return Err(Error::LocalSrtpContextNotSet {
+              is_rtcp: true,
+              peer_addr: msg.transport.peer_addr,
+            });
           }
         }
         RTPMessage::Packet(Packet::Rtcp(rtcp_packets)) => {
           if rtcp_packets.is_empty() {
-            return Err(Error::Other("empty rtcp_packets".to_string()));
+            return Err(Error::EmptyRtcpPackets);
           };
 
           let send_slab =
@@ -855,10 +855,10 @@ impl<'a> SrtpHandler<'a> {
             context.encrypt_rtcp_in_place(&mut buf)?;
             buf
           } else {
-            return Err(Error::Other(format!(
-              "local_srp_context is not set yet for rtcp_packet {:?}",
-              msg.transport.peer_addr
-            )));
+            return Err(Error::LocalSrtpContextNotSet {
+              is_rtcp: true,
+              peer_addr: msg.transport.peer_addr,
+            });
           }
         }
         RTPMessage::Packet(Packet::Rtp(rtp_message)) => {
@@ -882,9 +882,13 @@ impl<'a> SrtpHandler<'a> {
                 rtp_message.header.marshal_to(&mut send_slab[..hdr_len])?;
               if written != hdr_len {
                 send_slab.clear();
-                return Err(Error::Other(format!(
-                  "marshal_to output size {written}, but expect {hdr_len}"
-                )));
+                return Err(
+                  shared::marshal::MarshalError::SizeMismatch {
+                    written,
+                    expected: hdr_len,
+                  }
+                  .into(),
+                );
               }
               send_slab.extend_from_slice(&rtp_message.payload);
             } else {
@@ -893,9 +897,13 @@ impl<'a> SrtpHandler<'a> {
                 rtp_message.marshal_to(&mut send_slab[..wire_len])?;
               if written != wire_len {
                 send_slab.clear();
-                return Err(Error::Other(format!(
-                  "marshal_to output size {written}, but expect {wire_len}"
-                )));
+                return Err(
+                  shared::marshal::MarshalError::SizeMismatch {
+                    written,
+                    expected: wire_len,
+                  }
+                  .into(),
+                );
               }
             }
             match context.encrypt_rtp_in_place(send_slab, &rtp_message.header) {
@@ -903,7 +911,7 @@ impl<'a> SrtpHandler<'a> {
               // A packet index protects one packet only: a retransmission of
               // the same packet is protected again, but a different packet with an
               // already sent sequence number is dropped.
-              Err(Error::SrtpIndexReused(ssrc, seq)) => {
+              Err(srtp::Error::SrtpIndexReused(ssrc, seq)) => {
                 send_slab.clear();
                 self.ctx.unsent_index_reused += 1;
                 debug!(
@@ -913,35 +921,27 @@ impl<'a> SrtpHandler<'a> {
               }
               Err(err) => {
                 send_slab.clear();
-                return Err(err);
+                return Err(err.into());
               }
             }
           } else {
-            return Err(Error::Other(format!(
-              "local_srtp_context is not set yet for rtp_packet {:?}",
-              msg.transport.peer_addr
-            )));
+            return Err(Error::LocalSrtpContextNotSet {
+              is_rtcp: false,
+              peer_addr: msg.transport.peer_addr,
+            });
           }
         }
         // RFC 8827 section 6.5: no RTP or RTCP leaves unprotected. Nothing above this
         // handler writes serialized packets; one that did would pass the SRTP contexts
         // by, so it is refused instead of forwarded.
         RTPMessage::Raw(_) => {
-          return Err(Error::Other(
-            "serialized rtp/rtcp is never written past srtp unprotected"
-              .to_string(),
-          ));
+          return Err(Error::UnprotectedRtpWrite);
         }
         RTPMessage::TrackPacket(_) | RTPMessage::SessionRtcp(..) => {
-          return Err(Error::Other(
-            "application level track message should never reach here"
-              .to_string(),
-          ));
+          return Err(Error::UnexpectedTrackMessage);
         }
         RTPMessage::Packet(_) => {
-          return Err(Error::Other(
-            "unsupported packet kind for srtp write".to_string(),
-          ));
+          return Err(Error::UnsupportedSrtpWritePacketKind);
         }
       };
 
@@ -978,11 +978,10 @@ impl<'a>
       self.ctx.ensure_materialized()?;
       let rtcp = is_rtcp(&message);
       if self.ctx.remote_srtp_context.is_none() {
-        return Err(Error::Other(format!(
-          "remote_srtp_context is not set yet for {} {:?}",
-          if rtcp { "rtcp_packet" } else { "rtp_packet" },
-          msg.transport.peer_addr
-        )));
+        return Err(Error::RemoteSrtpContextNotSet {
+          is_rtcp: rtcp,
+          peer_addr: msg.transport.peer_addr,
+        });
       }
       self.read_protected(msg.now, msg.transport, message, rtcp, true)
     } else {

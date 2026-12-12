@@ -99,7 +99,7 @@
 //! use rtci::peer_connection::configuration::RTCConfigurationBuilder;
 //! use rtci::peer_connection::certificate::RTCCertificate;
 //! use rtci::crypto::{self, SignatureScheme};
-//! use rtci::peer_connection::certificate::CertificateParams;
+//! use rtci::peer_connection::certificate::RTCCertificateParams;
 //!
 //! # fn example() -> Result<(), Box<dyn std::error::Error>> {
 //!     let provider = crypto::default_provider()?;
@@ -107,7 +107,7 @@
 //! let certificate = RTCCertificate::generate(
 //!     provider.crypto(),
 //!     SignatureScheme::EcdsaP256Sha256,
-//!     CertificateParams::new(vec!["localhost".to_owned()])?,
+//!     RTCCertificateParams::new(vec!["localhost".to_owned()]),
 //! )?;
 //!
 //! let config = RTCConfigurationBuilder::new()
@@ -157,14 +157,14 @@
 //! use rtci::peer_connection::configuration::RTCIceServer;
 //! use rtci::peer_connection::certificate::RTCCertificate;
 //! use rtci::crypto::{self, SignatureScheme};
-//! use rtci::peer_connection::certificate::CertificateParams;
+//! use rtci::peer_connection::certificate::RTCCertificateParams;
 //!
 //! # fn example() -> Result<(), Box<dyn std::error::Error>> {
 //!     let provider = crypto::default_provider()?;
 //! let certificate = RTCCertificate::generate(
 //!     provider.crypto(),
 //!     SignatureScheme::EcdsaP256Sha256,
-//!     CertificateParams::new(vec!["localhost".to_owned()])?,
+//!     RTCCertificateParams::new(vec!["localhost".to_owned()]),
 //! )?;
 //!
 //! let config = RTCConfigurationBuilder::new()
@@ -218,9 +218,9 @@
 
 use serde::Deserialize;
 use serde::Serialize;
-use shared::error::Error;
-use shared::error::Result;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::peer_connection::certificate::RTCCertificate;
 pub use crate::peer_connection::transport::ice::server::RTCIceServer;
 
@@ -243,6 +243,17 @@ pub use offer_answer_options::RTCAnswerOptions;
 pub use offer_answer_options::RTCOfferOptions;
 pub use rtcp_mux_policy::RTCRtcpMuxPolicy;
 pub use sdp_semantics::RTCSdpSemantics;
+pub use setting_engine::CongestionSettings;
+pub use setting_engine::DtlsSettings;
+pub use setting_engine::IceSettings;
+pub use setting_engine::MdnsSettings;
+pub use setting_engine::MediaSettings;
+pub use setting_engine::SctpSettings;
+pub use setting_engine::SdpSettings;
+pub use setting_engine::SettingEngine;
+pub use setting_engine::SettingEngineBuilder;
+pub use setting_engine::SrtpSettings;
+pub use setting_engine::TurnSettings;
 
 pub(crate) const UNSPECIFIED_STR: &str = "Unspecified";
 
@@ -263,6 +274,7 @@ pub(crate) fn erase_ice_server_credentials(servers: &mut [RTCIceServer]) {
   Default, Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize,
 )]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum RTCConfigurationTargetLatency {
   /// "lowest" (the default): set up the link to optimise latency.
   #[default]
@@ -612,14 +624,14 @@ pub const MAX_ICE_SERVERS: usize = 32;
 /// use rtci::peer_connection::configuration::RTCConfigurationBuilder;
 /// use rtci::peer_connection::certificate::RTCCertificate;
 /// use rtci::crypto::{self, SignatureScheme};
-/// use rtci::peer_connection::certificate::CertificateParams;
+/// use rtci::peer_connection::certificate::RTCCertificateParams;
 ///
 /// # fn example() -> Result<(), Box<dyn std::error::Error>> {
 ///     let provider = crypto::default_provider()?;
 /// let certificate = RTCCertificate::generate(
 ///     provider.crypto(),
 ///     SignatureScheme::EcdsaP256Sha256,
-///     CertificateParams::new(vec!["localhost".to_owned()])?,
+///     RTCCertificateParams::new(vec!["localhost".to_owned()]),
 /// )?;
 ///
 /// let config = RTCConfigurationBuilder::new()
@@ -716,7 +728,7 @@ impl RTCConfigurationBuilder {
   /// - `MaxCompat`: no m= section is bundle-only
   /// - `MustBundle`: every m= section but the first is bundle-only
   /// - `MaxBundle`: the W3C name of `MustBundle`; ignored with
-  ///   `SettingEngineBuilder::with_max_bundle_as_must_bundle(false)`
+  ///   `SdpSettings::with_max_bundle_as_must_bundle(false)`
   ///
   /// This engine has a single transport: all m= sections are bundled on one ICE/DTLS
   /// transport whatever the policy. See [`RTCBundlePolicy`].
@@ -788,14 +800,14 @@ impl RTCConfigurationBuilder {
   /// use rtci::peer_connection::configuration::RTCConfigurationBuilder;
   /// use rtci::peer_connection::certificate::RTCCertificate;
   /// use rtci::crypto::{self, SignatureScheme};
-  /// use rtci::peer_connection::certificate::CertificateParams;
+  /// use rtci::peer_connection::certificate::RTCCertificateParams;
   ///
   /// # fn example() -> Result<(), Box<dyn std::error::Error>> {
   ///     let provider = crypto::default_provider()?;
   /// let certificate = RTCCertificate::generate(
   ///     provider.crypto(),
   ///     SignatureScheme::EcdsaP256Sha256,
-  ///     CertificateParams::new(vec!["localhost".to_owned()])?,
+  ///     RTCCertificateParams::new(vec!["localhost".to_owned()]),
   /// )?;
   ///
   /// let config = RTCConfigurationBuilder::new()
@@ -854,7 +866,7 @@ impl RTCConfigurationBuilder {
   ///
   /// Without a pool (size 0) the engine sends nothing to a STUN or TURN server before the
   /// first local description, whatever host candidates the application adds before it
-  /// (`SettingEngineBuilder::with_gathering_before_local_description` lets the STUN
+  /// (`IceSettings::with_gathering_before_local_description` lets the STUN
   /// requests go earlier); the candidates the engine gathers are surfaced only once a local
   /// description represents their ICE generation (W3C webrtc-pc 5.6).
   ///
@@ -985,9 +997,15 @@ mod test {
   fn test_configuration_json_round_trip() {
     // Build a config with a non-empty certificates vec so we can prove
     // that serde(skip) actually omits them from the JSON output.
-    let kp = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)
-      .expect("generate key pair");
-    let cert = RTCCertificate::from_key_pair(kp).expect("create certificate");
+    let provider = crypto::default_provider().expect("default provider");
+    let cert = RTCCertificate::generate(
+      provider.crypto(),
+      crypto::SignatureScheme::EcdsaP256Sha256,
+      crate::peer_connection::certificate::RTCCertificateParams::new(vec![
+        "localhost".to_owned(),
+      ]),
+    )
+    .expect("create certificate");
 
     let original = RTCConfigurationBuilder::new()
       .with_ice_servers(vec![RTCIceServer {

@@ -10,7 +10,8 @@ use std::net::IpAddr;
 use serde::Deserialize;
 use serde::Serialize;
 use shared::TransportProtocol;
-use shared::error::*;
+
+use crate::error::*;
 
 pub(crate) const UDP: &str = "udp";
 pub(crate) const TCP: &str = "tcp";

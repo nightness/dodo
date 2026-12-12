@@ -5,13 +5,13 @@ use std::collections::VecDeque;
 use bytes::Bytes;
 use bytes::BytesMut;
 use rustc_hash::FxHashMap;
-use shared::error::Error;
-use shared::error::Result;
 
 use super::aug_tree::AugTree;
 use crate::StreamId;
 use crate::chunk::chunk_payload_data::ChunkPayloadData;
 use crate::chunk::chunk_payload_data::PayloadProtocolIdentifier;
+use crate::error::Error;
+use crate::error::Result;
 use crate::util::*;
 
 /// A chunk of data from the stream
@@ -109,7 +109,7 @@ impl Chunks {
   ///
   /// # Errors
   ///
-  /// Returns [`Error::ErrShortBuffer`](shared::error::Error::ErrShortBuffer) if `buf` cannot
+  /// Returns [`Error::ErrShortBuffer`](crate::error::Error::ErrShortBuffer) if `buf` cannot
   /// hold the whole message; the partial copy is left in place.
   pub fn read(&self, buf: &mut [u8]) -> Result<usize> {
     let mut n_written = 0;
@@ -937,6 +937,7 @@ pub struct MessagePart {
 /// Either a complete single-chunk message (returned directly without wrapping in a `Vec` of
 /// fragments) or a multi-chunk / partial [`MessagePart`].
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum ReadyMessagePart {
   /// Complete single-chunk message, ready to deliver whole (`first == true`,
   /// `end_of_record == true`).

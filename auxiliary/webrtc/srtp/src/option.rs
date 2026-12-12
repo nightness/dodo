@@ -1,6 +1,7 @@
-use shared::error::Error;
-use shared::error::Result;
 use shared::replay_detector::*;
+
+use crate::error::Error;
+use crate::error::Result;
 
 /// A factory for the [`ReplayDetector`] a context
 /// should use.
@@ -22,10 +23,10 @@ pub const DEFAULT_REPLAY_PROTECTION_WINDOW: usize = 64;
 
 fn check_window(window_size: usize) -> Result<()> {
   if window_size < MIN_REPLAY_PROTECTION_WINDOW {
-    return Err(Error::Other(format!(
-      "SRTP replay window of {window_size} packets is below the minimum of \
-             {MIN_REPLAY_PROTECTION_WINDOW} (RFC 3711 section 3.3.2)"
-    )));
+    return Err(Error::ReplayWindowTooSmall {
+      actual: window_size,
+      min: MIN_REPLAY_PROTECTION_WINDOW,
+    });
   }
   Ok(())
 }

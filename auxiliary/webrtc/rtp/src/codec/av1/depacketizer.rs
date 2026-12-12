@@ -6,8 +6,6 @@
 use bytes::BufMut;
 use bytes::Bytes;
 use bytes::BytesMut;
-use shared::error::Error;
-use shared::error::Result;
 
 use crate::codec::av1::leb128::read_leb128;
 use crate::codec::av1::obu::OBU_HAS_SIZE_BIT;
@@ -16,6 +14,8 @@ use crate::codec::av1::obu::OBU_TYPE_REDUNDANT_FRAME_HEADER;
 use crate::codec::av1::obu::OBU_TYPE_TEMPORAL_DELIMITER;
 use crate::codec::av1::obu::OBU_TYPE_TILE_GROUP;
 use crate::codec::av1::obu::OBU_TYPE_TILE_LIST;
+use crate::error::Error;
+use crate::error::Result;
 use crate::packetizer::Depacketizer;
 
 // AV1 Aggregation Header bit masks

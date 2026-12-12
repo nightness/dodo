@@ -72,11 +72,11 @@ use rtp::codec::red::RedEncoder;
 use rtp::codec::red::RedPacket;
 use rtp::codec::red::parse_red_fmtp;
 use sansio::Protocol;
-use shared::error::Error;
 
 use crate::Interceptor;
 use crate::Packet;
 use crate::TaggedPacket;
+use crate::error::Error;
 use crate::stream_info::StreamInfo;
 
 /// How many earlier primaries a RED packet carries by default: one, as Chromium sends Opus
@@ -135,6 +135,7 @@ impl RedundantEncoding {
 /// When a local audio stream whose section negotiated RED (RFC 2198) is sent in RED. Received
 /// RED is taken apart in every case.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum AudioRedundancy {
   /// In RED when the remote description lists the RED format ahead of the stream's primary
   /// encoding, the remote side's preference (RFC 3264 sections 5.1 and 6.1; libwebrtc's

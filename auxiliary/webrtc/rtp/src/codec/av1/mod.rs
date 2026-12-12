@@ -1,7 +1,6 @@
 use bytes::BufMut;
 use bytes::Bytes;
 use bytes::BytesMut;
-use shared::error::Result;
 
 use crate::codec::av1::leb128::BytesMutExt;
 use crate::codec::av1::obu::OBU_HAS_SIZE_BIT;
@@ -15,6 +14,7 @@ use crate::codec::av1::packetizer::MAX_NUM_OBUS_TO_OMIT_SIZE;
 use crate::codec::av1::packetizer::get_aggregation_header;
 use crate::codec::av1::packetizer::packet_layer;
 use crate::codec::av1::packetizer::packetize;
+use crate::error::Result;
 use crate::packetizer::Payloader;
 
 mod depacketizer;

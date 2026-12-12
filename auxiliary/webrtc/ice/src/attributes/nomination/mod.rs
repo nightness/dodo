@@ -6,12 +6,12 @@
 //! 32-bit value, and the controlled agent uses the pair with the highest value it has seen. A
 //! request with `USE-CANDIDATE` and no `NOMINATION` counts as value 1, as libwebrtc counts it.
 
-use shared::error::*;
 use stun::attributes::ATTR_MESSAGE_INTEGRITY;
 use stun::attributes::ATTR_MESSAGE_INTEGRITY_SHA256;
 use stun::attributes::ATTR_USE_CANDIDATE;
 use stun::attributes::AttrType;
 use stun::checks::*;
+use stun::error::*;
 use stun::message::*;
 
 /// The `NOMINATION` attribute type, from libwebrtc's comprehension-optional range.

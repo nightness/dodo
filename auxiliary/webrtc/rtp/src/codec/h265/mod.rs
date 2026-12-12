@@ -13,12 +13,12 @@
 use bytes::BufMut;
 use bytes::Bytes;
 use bytes::BytesMut;
-use shared::error::Error;
-use shared::error::Result;
 
 use super::h264::ANNEXB_NALUSTART_CODE;
 use super::h264::annex_b_nal_units;
 use super::h264::don_diff;
+use crate::error::Error;
+use crate::error::Result;
 use crate::packetizer::Depacketizer;
 use crate::packetizer::Payloader;
 

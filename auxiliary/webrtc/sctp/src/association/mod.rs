@@ -24,8 +24,6 @@ use rustc_hash::FxHashSet;
 use shared::TransportContext;
 use shared::TransportMessage;
 use shared::TransportProtocol;
-use shared::error::Error;
-use shared::error::Result;
 use stream::Stream;
 use stream::StreamEvent;
 use stream::StreamId;
@@ -92,6 +90,8 @@ use crate::config::ServerConfig;
 use crate::config::TransportConfig;
 use crate::cookie::CookieFields;
 use crate::cookie::CookieSigner;
+use crate::error::Error;
+use crate::error::Result;
 use crate::packet::CommonHeader;
 use crate::packet::Packet;
 use crate::packet::PacketChunk;
@@ -7682,16 +7682,15 @@ impl Association {
     tsn: u32,
     now: Instant,
   ) -> Result<bool> {
-    let c = self.inflight_queue.get(tsn).ok_or_else(|| {
-      Error::OtherSctpErr("missing retransmission candidate".into())
-    })?;
+    let c = self
+      .inflight_queue
+      .get(tsn)
+      .ok_or(Error::MissingRetransmissionCandidate)?;
     if !self.retransmission_policy_exhausted(c, now, true) {
       return Ok(false);
     }
     let message = MessageToAbandon {
-      id: c.message_id.ok_or_else(|| {
-        Error::OtherSctpErr("outbound DATA has no message identity".into())
-      })?,
+      id: c.message_id.ok_or(Error::MissingOutboundMessageIdentity)?,
       sent_tsn: Some(tsn),
     };
     if self.abandon_message(message)? {
@@ -7710,9 +7709,10 @@ impl Association {
     let mut messages = vec![];
     let mut selected = FxHashSet::default();
     for tsn in self.inflight_queue.tsns() {
-      let c = self.inflight_queue.get(tsn).ok_or_else(|| {
-        Error::OtherSctpErr("missing inflight message fragment".into())
-      })?;
+      let c = self
+        .inflight_queue
+        .get(tsn)
+        .ok_or(Error::MissingInflightMessageFragment)?;
       if c.is_outstanding()
         && self.retransmission_policy_exhausted(c, now, is_candidate(c))
         && let Some(id) = c.message_id
@@ -7958,9 +7958,7 @@ impl Association {
         .pending_queue
         .peek()
         .and_then(|c| c.message_id)
-        .ok_or_else(|| {
-          Error::OtherSctpErr("outbound DATA has no message identity".into())
-        })?,
+        .ok_or(Error::MissingOutboundMessageIdentity)?,
       sent_tsn: None,
     })
   }
@@ -8014,9 +8012,7 @@ impl Association {
           (c.beginning_fragment, c.unordered, c.user_data.len());
 
         if data_len == 0 {
-          self.fail_message_queue(Error::OtherSctpErr(
-            "outbound DATA has no user data".into(),
-          ));
+          self.fail_message_queue(Error::EmptyOutboundData);
           return (vec![], vec![]);
         }
 
@@ -8088,9 +8084,7 @@ impl Association {
           }
           chunks.push(chunk);
         } else {
-          self.fail_message_queue(Error::OtherSctpErr(
-            "failed to pop pending DATA".into(),
-          ));
+          self.fail_message_queue(Error::FailedToPopPendingData);
           return (vec![], vec![]);
         }
       }
@@ -8134,9 +8128,7 @@ impl Association {
             chunks.push(chunk);
           }
           Some(None) => {
-            self.fail_message_queue(Error::OtherSctpErr(
-              "failed to pop pending DATA".into(),
-            ));
+            self.fail_message_queue(Error::FailedToPopPendingData);
             return (vec![], vec![]);
           }
           None => {}
@@ -8575,9 +8567,8 @@ impl Association {
       return Err(Error::ErrPayloadDataStateNotExist);
     }
 
-    let id = MessageId::new(self.next_message_id).ok_or_else(|| {
-      Error::OtherSctpErr("message identity exhausted".into())
-    })?;
+    let id = MessageId::new(self.next_message_id)
+      .ok_or(Error::MessageIdentityExhausted)?;
     // MessageId::new has already checked that this increment cannot overflow.
     self.next_message_id += 1;
     Ok(id)
@@ -8931,10 +8922,8 @@ impl Association {
       Arc::new(TransportConfig::default()),
       1400,
       0,
-      SocketAddr::from_str("0.0.0.0:0")
-        .map_err(|e| Error::Other(e.to_string()))?,
-      SocketAddr::from_str("0.0.0.0:0")
-        .map_err(|e| Error::Other(e.to_string()))?,
+      SocketAddr::from_str("0.0.0.0:0").unwrap(),
+      SocketAddr::from_str("0.0.0.0:0").unwrap(),
       TransportProtocol::UDP,
       now,
       crate::util::RandomSource::default(),
@@ -8957,9 +8946,7 @@ impl Association {
     while a.my_next_tsn.wrapping_sub(first) < in_flight {
       let before = a.my_next_tsn;
       a.gather_outbound(now);
-      if a.my_next_tsn == before {
-        return Err(Error::Other("not everything could be sent".to_owned()));
-      }
+      assert_ne!(a.my_next_tsn, before, "not everything could be sent");
     }
     Ok((a, first))
   }
@@ -9022,10 +9009,8 @@ impl Association {
       Arc::new(TransportConfig::default()),
       1400,
       0,
-      SocketAddr::from_str("0.0.0.0:0")
-        .map_err(|e| Error::Other(e.to_string()))?,
-      SocketAddr::from_str("0.0.0.0:0")
-        .map_err(|e| Error::Other(e.to_string()))?,
+      SocketAddr::from_str("0.0.0.0:0").unwrap(),
+      SocketAddr::from_str("0.0.0.0:0").unwrap(),
       TransportProtocol::UDP,
       now,
       crate::util::RandomSource::default(),

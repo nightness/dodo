@@ -6,7 +6,6 @@
 //! crate's stability guarantees.
 #![allow(missing_docs)] // one-line codec entry points; the module doc covers them
 use bytes::Bytes;
-use shared::error::Result;
 
 use crate::chunk::Chunk;
 use crate::chunk::ErrorCause;
@@ -28,6 +27,7 @@ use crate::chunk::chunk_shutdown::ChunkShutdown;
 use crate::chunk::chunk_shutdown_ack::ChunkShutdownAck;
 use crate::chunk::chunk_shutdown_complete::ChunkShutdownComplete;
 use crate::chunk::chunk_unknown::ChunkUnknown;
+use crate::error::Result;
 use crate::packet::Packet;
 use crate::packet::PartialDecode;
 use crate::param::Param;

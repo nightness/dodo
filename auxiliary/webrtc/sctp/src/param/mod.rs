@@ -24,9 +24,9 @@ use bytes::Bytes;
 use bytes::BytesMut;
 use param_header::*;
 use param_type::*;
-use shared::error::Error;
-use shared::error::Result;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::param::param_add_streams_request::ParamAddStreamsRequest;
 use crate::param::param_chunk_list::ParamChunkList;
 use crate::param::param_forward_tsn_supported::ParamForwardTsnSupported;

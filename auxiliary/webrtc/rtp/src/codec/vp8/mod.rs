@@ -3,9 +3,9 @@ mod partitions;
 use bytes::BufMut;
 use bytes::Bytes;
 use bytes::BytesMut;
-use shared::error::Error;
-use shared::error::Result;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::packetizer::Depacketizer;
 use crate::packetizer::Payloader;
 
@@ -113,17 +113,12 @@ impl Vp8Payloader {
     if let Some(temporal) = &info.temporal
       && temporal.tid > VP8_MAX_TEMPORAL_ID
     {
-      return Err(Error::Other(format!(
-        "VP8 TID {} does not fit two bits",
-        temporal.tid
-      )));
+      return Err(Error::Vp8TemporalIdOutOfRange(temporal.tid));
     }
     if let Some(key_idx) = info.key_idx
       && key_idx > VP8_MAX_KEY_IDX
     {
-      return Err(Error::Other(format!(
-        "VP8 KEYIDX {key_idx} does not fit five bits"
-      )));
+      return Err(Error::Vp8KeyIdxOutOfRange(key_idx));
     }
     if payload.is_empty() || mtu == 0 {
       return Ok(vec![]);

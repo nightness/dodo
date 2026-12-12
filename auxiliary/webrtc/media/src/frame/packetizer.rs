@@ -17,11 +17,11 @@ use rtp::packet::Packet;
 use rtp::packetizer::MarkerRule;
 use rtp::packetizer::Payloader;
 use rtp::packetizer::RTP_FIXED_HEADER_SIZE;
-use shared::error::Error;
-use shared::error::Result;
 
 use super::EncodedFrame;
 use super::FrameCodec;
+use crate::error::Error;
+use crate::error::Result;
 
 /// How one RTP stream is sent.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -277,10 +277,10 @@ impl FramePacketizer {
     if let Some(mode) = mode
       && !mode.supported_by(self.codec.mime_type())
     {
-      return Err(Error::Other(format!(
-        "{} cannot carry scalability mode {mode}",
-        self.codec
-      )));
+      return Err(Error::UnsupportedScalabilityMode {
+        codec: self.codec.to_string(),
+        mode: mode.to_string(),
+      });
     }
     let effective = mode.unwrap_or(ScalabilityMode::L1T1);
     if let FramePayloader::Vp9(payloader) = &mut self.payloader {
@@ -334,10 +334,9 @@ impl FramePacketizer {
     let info = &frame.info;
     let layered = self.mode.is_some_and(|m| !m.is_single_layer());
     if layered && info.layer.is_none() {
-      return Err(Error::Other(format!(
-        "a frame of a {} stream needs its layer (FrameInfo::layer)",
-        self.mode.map(|m| m.to_string()).unwrap_or_default()
-      )));
+      return Err(Error::MissingFrameLayer {
+        mode: self.mode.map(|m| m.to_string()).unwrap_or_default(),
+      });
     }
     // The frame's layer: the application's, or for a single-layer stream that writes the
     // descriptor the next frame of L1T1 (an encoder's key frame starts a sequence).
@@ -373,11 +372,8 @@ impl FramePacketizer {
       .mtu
       .checked_sub(RTP_FIXED_HEADER_SIZE + extension_room)
       .filter(|&m| m > 0)
-      .ok_or_else(|| {
-        Error::Other(format!(
-          "an MTU of {} leaves no room for a payload",
-          self.config.mtu
-        ))
+      .ok_or(Error::MtuTooSmall {
+        mtu: self.config.mtu,
       })?;
 
     let (payloads, marker_rule) = match &mut self.payloader {
@@ -474,10 +470,10 @@ impl FramePacketizer {
     active_decode_targets: u32,
   ) -> Result<()> {
     match &mut self.descriptors {
-      Some(writer) => writer.set_active_decode_targets(active_decode_targets),
-      None => Err(Error::Other(
-        "this stream writes no Dependency Descriptor".to_owned(),
-      )),
+      Some(writer) => {
+        Ok(writer.set_active_decode_targets(active_decode_targets)?)
+      }
+      None => Err(Error::DependencyDescriptorNotEnabled),
     }
   }
 }

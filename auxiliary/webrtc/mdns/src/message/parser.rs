@@ -1,5 +1,4 @@
-use shared::error::*;
-
+use crate::error::*;
 use crate::message::DnsClass;
 use crate::message::DnsType;
 use crate::message::header::Header;

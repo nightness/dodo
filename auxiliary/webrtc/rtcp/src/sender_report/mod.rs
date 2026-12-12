@@ -4,12 +4,12 @@ use std::fmt;
 use bytes::Buf;
 use bytes::BufMut;
 use bytes::Bytes;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::header::*;
 use crate::packet::*;
 use crate::reception_report::*;
@@ -140,6 +140,8 @@ impl MarshalSize for SenderReport {
 }
 
 impl Marshal for SenderReport {
+  type Error = crate::Error;
+
   /// Marshal encodes the packet in binary.
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if self.reports.len() > COUNT_MAX {
@@ -220,6 +222,8 @@ impl Marshal for SenderReport {
 }
 
 impl Unmarshal for SenderReport {
+  type Error = crate::Error;
+
   /// Unmarshal decodes the SenderReport from binary
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where

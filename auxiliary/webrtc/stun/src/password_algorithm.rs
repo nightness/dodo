@@ -3,9 +3,8 @@
 
 use std::fmt;
 
-use shared::error::*;
-
 use crate::attributes::*;
+use crate::error::*;
 use crate::message::*;
 
 /// MD5, the key of RFC 5389 (RFC 8489 section 18.5.1.1): for legacy systems only.

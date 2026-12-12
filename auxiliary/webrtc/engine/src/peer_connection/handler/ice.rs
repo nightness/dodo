@@ -5,9 +5,9 @@ use log::debug;
 use log::trace;
 use shared::TransportContext;
 use shared::TransportMessage;
-use shared::error::Error;
-use shared::error::Result;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::peer_connection::event::RTCEventInternal;
 use crate::peer_connection::event::RTCPeerConnectionEvent;
 use crate::peer_connection::event::TaggedRTCEventInternal;
@@ -178,6 +178,7 @@ impl<'a> IceHandler<'a> {
         Some(::ice::DataPath::Valid(local, remote)) => {
           Some((local.id().to_owned(), remote.id().to_owned()))
         }
+        Some(_) => None,
       };
 
       // only ICE connection is ready and bypass it
@@ -380,6 +381,7 @@ impl<'a> IceHandler<'a> {
           Some(::ice::DataPath::Valid(local, remote)) => {
             Some((local.id().to_owned(), remote.id().to_owned()))
           }
+          Some(_) => None,
         };
       let bytes = msg.message.len();
       let now = msg.now;
@@ -859,7 +861,7 @@ impl<'a>
   }
 
   fn handle_timeout(&mut self, now: Instant) -> Result<()> {
-    self.ctx.ice_transport.agent.handle_timeout(now)
+    Ok(self.ctx.ice_transport.agent.handle_timeout(now)?)
   }
 
   fn poll_timeout(&mut self) -> Option<Instant> {
@@ -867,6 +869,6 @@ impl<'a>
   }
 
   fn close(&mut self) -> Result<()> {
-    self.ctx.ice_transport.agent.close()
+    Ok(self.ctx.ice_transport.agent.close()?)
   }
 }

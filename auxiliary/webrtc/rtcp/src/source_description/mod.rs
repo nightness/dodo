@@ -4,12 +4,12 @@ use std::fmt;
 use bytes::Buf;
 use bytes::BufMut;
 use bytes::Bytes;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::header::*;
 use crate::packet::*;
 use crate::util::*;
@@ -163,6 +163,8 @@ impl MarshalSize for SourceDescriptionChunk {
 }
 
 impl Marshal for SourceDescriptionChunk {
+  type Error = crate::Error;
+
   /// Marshal encodes the SourceDescriptionChunk in binary
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if buf.remaining_mut() < self.marshal_size() {
@@ -195,6 +197,8 @@ impl Marshal for SourceDescriptionChunk {
 }
 
 impl Unmarshal for SourceDescriptionChunk {
+  type Error = crate::Error;
+
   /// Unmarshal decodes the SourceDescriptionChunk from binary
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where
@@ -301,6 +305,8 @@ impl MarshalSize for SourceDescriptionItem {
 }
 
 impl Marshal for SourceDescriptionItem {
+  type Error = crate::Error;
+
   /// Marshal encodes the SourceDescriptionItem in binary
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     /*
@@ -335,6 +341,8 @@ impl Marshal for SourceDescriptionItem {
 }
 
 impl Unmarshal for SourceDescriptionItem {
+  type Error = crate::Error;
+
   /// Unmarshal decodes the SourceDescriptionItem from binary
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where
@@ -444,6 +452,8 @@ impl MarshalSize for SourceDescription {
 }
 
 impl Marshal for SourceDescription {
+  type Error = crate::Error;
+
   /// Marshal encodes the SourceDescription in binary
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if self.chunks.len() > COUNT_MAX {
@@ -490,6 +500,8 @@ impl Marshal for SourceDescription {
 }
 
 impl Unmarshal for SourceDescription {
+  type Error = crate::Error;
+
   /// Unmarshal decodes the SourceDescription from binary
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where

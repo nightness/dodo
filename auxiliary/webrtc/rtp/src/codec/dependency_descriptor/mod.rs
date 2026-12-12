@@ -30,10 +30,11 @@ use bits::BitReader;
 use bits::BitWriter;
 use bytes::Bytes;
 pub use selector::DecodeTargetSelector;
-use shared::error::Error;
-use shared::error::Result;
 pub use writer::DependencyDescriptorWriter;
 pub use writer::FrameDescriptor;
+
+use crate::error::Error;
+use crate::error::Result;
 
 /// The `a=extmap` URI of the Dependency Descriptor (AV1 RTP specification A.9).
 pub const DEPENDENCY_DESCRIPTOR_URI: &str = "https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension";
@@ -50,8 +51,8 @@ pub const MAX_TEMPLATE_FRAME_DIFF: u16 = 16;
 /// The largest chain difference a template can carry (four bits).
 pub const MAX_TEMPLATE_CHAIN_DIFF: u8 = 15;
 
-fn invalid<T>(what: &str) -> Result<T> {
-  Err(Error::Other(format!("dependency descriptor: {what}")))
+fn invalid<T>(what: &'static str) -> Result<T> {
+  Err(Error::InvalidDependencyDescriptor(what))
 }
 
 /// How a frame relates to a decode target (AV1 RTP specification, table A.1).

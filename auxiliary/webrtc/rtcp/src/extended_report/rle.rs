@@ -325,6 +325,8 @@ impl MarshalSize for RLEReportBlock {
 }
 
 impl Marshal for RLEReportBlock {
+  type Error = crate::Error;
+
   /// marshal_to encodes the RLEReportBlock in binary
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     self.validate()?;
@@ -355,6 +357,8 @@ impl Marshal for RLEReportBlock {
 }
 
 impl Unmarshal for RLEReportBlock {
+  type Error = crate::Error;
+
   /// Unmarshal decodes the RLEReportBlock from binary
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where

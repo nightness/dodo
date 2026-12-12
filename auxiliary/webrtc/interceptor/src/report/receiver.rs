@@ -8,7 +8,6 @@ use std::time::Instant;
 
 use sansio::Protocol;
 use shared::TransportContext;
-use shared::error::Error;
 use shared::time::SystemInstant;
 
 use super::receiver_stream::ReceiverStream;
@@ -16,6 +15,7 @@ use crate::AttributedPacket;
 use crate::Interceptor;
 use crate::Packet;
 use crate::TaggedPacket;
+use crate::error::Error;
 use crate::stream_info::StreamInfo;
 
 /// Builder for the ReceiverReportInterceptor.

@@ -573,11 +573,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
+name = "aws-lc-fips-sys"
+version = "0.14.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dfa0ffe01f3c85198921a70db6b77a5f20ad33c7e39199b3e863ecc82f086765"
+dependencies = [
+ "bindgen 0.73.2",
+ "cc",
+ "cmake",
+ "dunce",
+ "pkg-config",
+ "regex",
+]
+
+[[package]]
 name = "aws-lc-rs"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "048006790404103c488e6c5616b3e7e702a71292aadda08e8f7698a9e0d2eb53"
 dependencies = [
+ "aws-lc-fips-sys",
  "aws-lc-sys",
  "untrusted 0.7.1",
  "zeroize",
@@ -4649,6 +4664,7 @@ dependencies = [
  "dodo_webrtc_shared",
  "log",
  "sansio",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -4667,6 +4683,7 @@ dependencies = [
  "rkyv",
  "rustls",
  "rustls-webpki",
+ "thiserror 2.0.21",
  "x509-parser 0.16.0",
  "zeroize",
 ]
@@ -4703,6 +4720,7 @@ dependencies = [
  "sansio",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
  "unicase",
  "url",
  "x509-parser 0.16.0",
@@ -4744,6 +4762,7 @@ dependencies = [
  "log",
  "sansio",
  "serde",
+ "thiserror 2.0.21",
  "url",
  "uuid",
  "zeroize",
@@ -4761,6 +4780,7 @@ dependencies = [
  "log",
  "rand 0.10.4",
  "sansio",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -4781,6 +4801,7 @@ dependencies = [
  "log",
  "sansio",
  "socket2 0.6.5",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -4801,6 +4822,7 @@ version = "0.1.0"
 dependencies = [
  "bytes",
  "dodo_webrtc_shared",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -4812,6 +4834,7 @@ dependencies = [
  "memchr",
  "rand 0.10.4",
  "serde",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -4835,6 +4858,7 @@ version = "0.1.0"
 dependencies = [
  "dodo_webrtc_shared",
  "rand 0.10.4",
+ "thiserror 2.0.21",
  "url",
 ]
 
@@ -4858,7 +4882,6 @@ dependencies = [
  "rand 0.10.4",
  "serde",
  "serde_json",
- "substring",
  "thiserror 2.0.21",
  "url",
  "winapi",
@@ -4873,6 +4896,7 @@ dependencies = [
  "dodo_webrtc_rtcp",
  "dodo_webrtc_rtp",
  "dodo_webrtc_shared",
+ "thiserror 2.0.21",
  "zeroize",
 ]
 
@@ -4889,6 +4913,7 @@ dependencies = [
  "precis-profiles",
  "rand 0.10.4",
  "sansio",
+ "thiserror 2.0.21",
  "url",
 ]
 
@@ -4903,6 +4928,7 @@ dependencies = [
  "dodo_webrtc_stun",
  "log",
  "sansio",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -10819,15 +10845,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
-]
-
-[[package]]
-name = "substring"
-version = "1.4.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "42ee6433ecef213b2e72f587ef64a2f5943e7cd16fbd82dbe8bc07486c534c86"
-dependencies = [
- "autocfg",
 ]
 
 [[package]]

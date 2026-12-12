@@ -1218,7 +1218,7 @@ mod tests {
       let mut pc = RTCPeerConnectionBuilder::new()
         .with_setting_engine(
           SettingEngineBuilder::new()
-            .with_unique_transport_credentials(unique)
+            .ice(|s| s.with_unique_transport_credentials(unique))
             .build(),
         )
         .build(Instant::now())
@@ -1537,7 +1537,7 @@ mod tests {
     let mut pc = RTCPeerConnectionBuilder::new()
             .with_setting_engine(
                 crate::peer_connection::configuration::setting_engine::SettingEngineBuilder::new()
-                    .with_unique_transport_credentials(unique)
+                    .ice(|s| s.with_unique_transport_credentials(unique))
                     .build(),
             )
             .build(Instant::now())
@@ -1775,7 +1775,7 @@ mod tests {
     let mut pc = RTCPeerConnectionBuilder::new()
             .with_setting_engine(
                 crate::peer_connection::configuration::setting_engine::SettingEngineBuilder::new()
-                    .with_unique_transport_credentials(true)
+                    .ice(|s| s.with_unique_transport_credentials(true))
                     .build(),
             )
             .build(Instant::now())

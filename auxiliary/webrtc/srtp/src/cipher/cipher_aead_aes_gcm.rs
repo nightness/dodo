@@ -6,8 +6,6 @@ use crypto::AeadCipher;
 use crypto::RTCCrypto;
 use crypto::RTCCryptoProvider;
 use crypto::SecretVec;
-use shared::error::Error;
-use shared::error::Result;
 
 use super::Cipher;
 use super::Epochs;
@@ -16,6 +14,8 @@ use super::PacketOptions;
 use super::RtpHeaderMeta;
 use super::crypto_error;
 use crate::cryptex::CryptexLayout;
+use crate::error::Error;
+use crate::error::Result;
 use crate::header_extension::HeaderExtensionKeys;
 use crate::key_derivation::*;
 use crate::keying::KeyDerivationRate;
@@ -64,11 +64,10 @@ fn new_aead(
     .new_aead(algorithm_of(profile)?, session_key)
     .map_err(crypto_error)?;
   if cipher.tag_len() != CIPHER_AEAD_AES_GCM_AUTH_TAG_LEN {
-    return Err(Error::Crypto(format!(
-      "SRTP AES-GCM requires a {}-byte tag, provider returned {}",
-      CIPHER_AEAD_AES_GCM_AUTH_TAG_LEN,
-      cipher.tag_len()
-    )));
+    return Err(Error::UnexpectedAeadTagLength {
+      expected: CIPHER_AEAD_AES_GCM_AUTH_TAG_LEN,
+      actual: cipher.tag_len(),
+    });
   }
   Ok(cipher)
 }

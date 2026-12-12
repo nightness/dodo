@@ -4,11 +4,12 @@
 
 use bytes::Buf;
 use bytes::BufMut;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
+
+use crate::error::Error;
+use crate::error::Result;
 
 /// The URI of Variant A, the 64-bit NTP timestamp (RFC 6051 section 3.3).
 pub const NTP_64_URI: &str = "urn:ietf:params:rtp-hdrext:ntp-64";
@@ -29,6 +30,8 @@ pub struct Ntp64Extension {
 }
 
 impl Unmarshal for Ntp64Extension {
+  type Error = crate::Error;
+
   fn unmarshal<B>(raw: &mut B) -> Result<Self>
   where
     Self: Sized,
@@ -50,6 +53,8 @@ impl MarshalSize for Ntp64Extension {
 }
 
 impl Marshal for Ntp64Extension {
+  type Error = crate::Error;
+
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if buf.remaining_mut() < NTP_64_EXTENSION_SIZE {
       return Err(Error::ErrBufferTooSmall);
@@ -92,6 +97,8 @@ impl Ntp56Extension {
 }
 
 impl Unmarshal for Ntp56Extension {
+  type Error = crate::Error;
+
   fn unmarshal<B>(raw: &mut B) -> Result<Self>
   where
     Self: Sized,
@@ -115,6 +122,8 @@ impl MarshalSize for Ntp56Extension {
 }
 
 impl Marshal for Ntp56Extension {
+  type Error = crate::Error;
+
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if buf.remaining_mut() < NTP_56_EXTENSION_SIZE {
       return Err(Error::ErrBufferTooSmall);

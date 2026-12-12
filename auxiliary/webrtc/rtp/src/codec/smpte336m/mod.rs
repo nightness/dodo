@@ -7,8 +7,8 @@
 //! [RFC 6597]: https://datatracker.ietf.org/doc/html/rfc6597
 
 use bytes::Bytes;
-use shared::error::Result;
 
+use crate::error::Result;
 use crate::packetizer::Depacketizer;
 use crate::packetizer::Payloader;
 

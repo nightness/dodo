@@ -10,7 +10,6 @@ use std::time::Instant;
 use rtcp::payload_feedbacks::picture_loss_indication::PictureLossIndication;
 use sansio::Protocol;
 use shared::TransportContext;
-use shared::error::Error;
 use shared::marshal::MarshalSize;
 
 use super::pacer::Pacer as LeakyBucket;
@@ -23,6 +22,7 @@ use crate::TaggedPacket;
 use crate::cc::probe::ProbeFill;
 use crate::cc::probe::ProbePacket;
 use crate::cc::probe::ProbeRequest;
+use crate::error::Error;
 use crate::keyframe::LocalKeyFrameRequest;
 
 /// Rate used when none is configured: 1 Mb/s.

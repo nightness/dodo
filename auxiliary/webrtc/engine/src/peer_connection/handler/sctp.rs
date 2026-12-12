@@ -28,10 +28,10 @@ use sctp::StreamEvent;
 use sctp::StreamId;
 use shared::TransportContext;
 use shared::TransportMessage;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Unmarshal;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::peer_connection::event::RTCEventInternal;
 use crate::peer_connection::event::TaggedRTCEventInternal;
 use crate::peer_connection::message::internal::DTLSMessage;
@@ -619,7 +619,7 @@ fn receive_limits(transport: &SctpTransport) -> ReceiveLimits {
 /// reassembly queue is not a leak; it is the mechanism.
 ///
 /// The bound is a message count, so the bytes held depend on message size; SCTP's own
-/// `max_receive_buffer_size` (5 MiB by default, `SettingEngineBuilder::with_sctp_max_receive_buffer_size`)
+/// `max_receive_buffer_size` (5 MiB by default, `SctpSettings::with_max_receive_buffer_size`)
 /// is the byte-denominated bound underneath it and is what the peer actually sees.
 pub(crate) const SCTP_PIPELINE_READ_BACKLOG_LIMIT: usize = 256;
 
@@ -702,13 +702,13 @@ impl<'a> SctpHandler<'a> {
     // with an error.
     let mut stream = match conn.stream(id) {
       Ok(stream) => stream,
-      Err(Error::ErrStreamNotExisted) => {
+      Err(sctp::Error::ErrStreamNotExisted) => {
         if let Some(c) = cold.as_deref_mut() {
           c.pending_readable.remove(&(ch, id));
         }
         return Ok(());
       }
-      Err(err) => return Err(err),
+      Err(err) => return Err(err.into()),
     };
     loop {
       if *budget == 0 {
@@ -731,8 +731,8 @@ impl<'a> SctpHandler<'a> {
       // comes as one part.
       let part = match stream.read_part_payload() {
         Ok(part) => part,
-        Err(Error::ErrStreamClosed) => None,
-        Err(err) => return Err(err),
+        Err(sctp::Error::ErrStreamClosed) => None,
+        Err(err) => return Err(err.into()),
       };
       let Some(part) = part else {
         if let Some(c) = cold.as_deref_mut() {
@@ -743,6 +743,7 @@ impl<'a> SctpHandler<'a> {
       let is_first = match &part {
         ReadyMessagePart::Whole { .. } => true,
         ReadyMessagePart::Part(p) => p.first,
+        _ => false,
       };
       // The peer has answered on this stream (its DATA_CHANNEL_ACK, or anything else):
       // it knows the channel, and an unordered channel sends unordered from here on
@@ -777,6 +778,7 @@ impl<'a> SctpHandler<'a> {
           .get_or_insert_with(Box::default)
           .reassembly
           .add(ch, id, part, limits),
+        _ => continue,
       };
       let (ppi, payload) = match outcome {
         PartOutcome::Complete(ppi, payload) => (ppi, payload),
@@ -1164,14 +1166,14 @@ impl<'a> SctpHandler<'a> {
         reliability_type,
         data_channel_open.reliability_parameter,
       ) {
-        Ok(()) | Err(Error::ErrStreamClosed) => {}
-        Err(err) => return Err(err),
+        Ok(()) | Err(sctp::Error::ErrStreamClosed) => {}
+        Err(err) => return Err(err.into()),
       }
       // RFC 8831 section 6.4: the channel's priority is its stream's weight (see the
       // OPEN this side writes, in `handle_write`).
       match stream.set_priority(data_channel_open.priority) {
-        Ok(()) | Err(Error::ErrStreamClosed) => {}
-        Err(err) => return Err(err),
+        Ok(()) | Err(sctp::Error::ErrStreamClosed) => {}
+        Err(err) => return Err(err.into()),
       }
     }
     Ok(())
@@ -1334,13 +1336,11 @@ impl<'a> SctpHandler<'a> {
       .ok_or(Error::ErrSCTPNotEstablished)?;
 
     debug!("sctp endpoint initiates the association");
-    let (ch, mut conn) = sctp_endpoint
-      .connect(
-        now,
-        ClientConfig::from_arc(sctp_transport_config),
-        TransportContext::default().peer_addr,
-      )
-      .map_err(|e| Error::Other(e.to_string()))?;
+    let (ch, mut conn) = sctp_endpoint.connect(
+      now,
+      ClientConfig::from_arc(sctp_transport_config),
+      TransportContext::default().peer_addr,
+    )?;
     SctpTransport::size_association(&mut conn, sizes);
     transport.sctp_associations.insert(ch, Box::new(conn));
     transport.lost = false;
@@ -1853,10 +1853,10 @@ impl<'a>
               let mut stream =
                 match conn.open_stream(message.stream_id, message.ppi) {
                   Ok(s) => s,
-                  Err(Error::ErrStreamAlreadyExist) => {
+                  Err(sctp::Error::ErrStreamAlreadyExist) => {
                     conn.stream(message.stream_id)?
                   }
-                  Err(e) => return Err(e),
+                  Err(e) => return Err(e.into()),
                 };
               // RFC 8832 section 6: until the peer has answered on the
               // stream, user data on a channel opened in band is sent ordered
@@ -4163,7 +4163,12 @@ mod tests {
     let ack = handler.poll_write().expect("the ACK");
     let written = SctpHandler::new(&mut ctx, 0).handle_write(ack);
     assert!(
-      matches!(written, Ok(()) | Err(Error::ErrStreamNotExisted)),
+      matches!(
+        written,
+        Ok(())
+          | Err(Error::ErrStreamNotExisted)
+          | Err(Error::Sctp(sctp::Error::ErrStreamNotExisted))
+      ),
       "{written:?}"
     );
     let close = poll_only_close(&mut ctx, e.client_ch, PEER_STREAM);
@@ -6389,18 +6394,19 @@ mod tests {
     )
     .expect("a DATA_CHANNEL_OPEN over 16 KB is sent");
     let refused = try_client_write(&mut a, now, ch, 4, binary, &big);
-    assert_eq!(
+    assert!(matches!(
       refused,
       Err(Error::ErrMessageTooLargeWithoutInterleaving {
-        size: 16 * 1024 + 1,
-        limit: 16 * 1024,
+        size: 16385,
+        limit: 16384,
       })
-    );
+    ));
     let text = refused.unwrap_err().to_string();
     assert!(
       text.contains("16384")
-        && text
-          .contains("with_sctp_message_size_limit_without_interleaving(false)"),
+        && text.contains(
+          "SctpSettings::with_message_size_limit_without_interleaving(false)"
+        ),
       "the error names the limit and the setting that lifts it: {text}"
     );
     try_client_write(&mut a, now, ch, 4, binary, &fits)

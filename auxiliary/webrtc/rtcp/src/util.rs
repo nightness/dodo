@@ -1,6 +1,7 @@
 use bytes::BufMut;
-use shared::error::Error;
-use shared::error::Result;
+
+use crate::error::Error;
+use crate::error::Result;
 
 // returns the padding required to make the length a multiple of 4
 pub(crate) fn get_padding_size(len: usize) -> usize {

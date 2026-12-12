@@ -3,12 +3,12 @@ use std::fmt;
 
 use bytes::Buf;
 use bytes::BufMut;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::header::*;
 use crate::packet::*;
 use crate::util::*;
@@ -121,6 +121,8 @@ impl MarshalSize for SliceLossIndication {
 }
 
 impl Marshal for SliceLossIndication {
+  type Error = crate::Error;
+
   /// Marshal encodes the SliceLossIndication in binary
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     // RFC 4585 6.3.2: "The FCI field MUST contain at least one SLI."
@@ -159,6 +161,8 @@ impl Marshal for SliceLossIndication {
 }
 
 impl Unmarshal for SliceLossIndication {
+  type Error = crate::Error;
+
   /// Unmarshal decodes the SliceLossIndication from binary
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where

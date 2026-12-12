@@ -1,6 +1,5 @@
-use shared::error::*;
-
 use super::*;
+use crate::error::*;
 use crate::network_type::determine_network_type;
 use crate::rand::generate_cand_id;
 

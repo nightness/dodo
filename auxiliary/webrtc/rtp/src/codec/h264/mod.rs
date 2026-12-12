@@ -21,9 +21,9 @@ use std::time::Instant;
 use bytes::BufMut;
 use bytes::Bytes;
 use bytes::BytesMut;
-use shared::error::Error;
-use shared::error::Result;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::packetizer::Depacketizer;
 use crate::packetizer::Payloader;
 
@@ -165,9 +165,7 @@ fn aggregation_header(packet_type: u8, nalus: &[Bytes]) -> u8 {
 /// 16-bit size field.
 fn check_aggregated(nalus: &[&Bytes]) -> Result<()> {
   if nalus.is_empty() {
-    return Err(Error::Other(
-      "an H.264 aggregation packet holds at least one NAL unit".to_owned(),
-    ));
+    return Err(Error::H264EmptyAggregation);
   }
   for nalu in nalus {
     let Some(&header) = nalu.first() else {
@@ -327,17 +325,17 @@ pub fn mtap(kind: MtapKind, units: &[MtapUnit]) -> Result<(Bytes, u32)> {
   out.put_u16(don_base);
   for unit in units {
     let dond = u8::try_from(don_diff(don_base, unit.don)).map_err(|_| {
-      Error::Other(format!(
-        "MTAP: DON {} is more than 255 after the DON base {don_base}",
-        unit.don
-      ))
+      Error::H264MtapDonDeltaOutOfRange {
+        don: unit.don,
+        base: don_base,
+      }
     })?;
     let offset = unit.timestamp.wrapping_sub(timestamp);
     if offset >> (8 * kind.offset_size()) != 0 {
-      return Err(Error::Other(format!(
-        "MTAP: a timestamp offset of {offset} does not fit {} bits",
-        8 * kind.offset_size()
-      )));
+      return Err(Error::H264MtapTimestampOffsetOverflow {
+        offset,
+        bits: 8 * kind.offset_size(),
+      });
     }
     out.put_u16(unit.nalu.len() as u16);
     out.put_u8(dond);
@@ -404,9 +402,7 @@ impl H264Payloader {
       1 => PacketizationMode::NonInterleaved,
       2 => PacketizationMode::Interleaved,
       other => {
-        return Err(Error::Other(format!(
-          "H.264 packetization-mode is 0, 1 or 2, not {other}"
-        )));
+        return Err(Error::H264InvalidPacketizationMode(other));
       }
     };
     Ok(Self {
@@ -445,10 +441,10 @@ impl H264Payloader {
       return Ok(());
     }
     if nalu.len() > mtu {
-      return Err(Error::Other(format!(
-        "H.264 packetization-mode=0: a {}-byte NAL unit does not fit the {mtu}-byte MTU",
-        nalu.len()
-      )));
+      return Err(Error::H264NaluExceedsMtu {
+        len: nalu.len(),
+        mtu,
+      });
     }
     payloads.push(nalu.clone());
     Ok(())

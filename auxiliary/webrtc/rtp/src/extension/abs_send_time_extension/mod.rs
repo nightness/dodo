@@ -1,10 +1,11 @@
 use bytes::Buf;
 use bytes::BufMut;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
+
+use crate::error::Error;
+use crate::error::Result;
 
 /// The extension's encoded size: 3 bytes of 6.18 fixed-point seconds.
 pub const ABS_SEND_TIME_EXTENSION_SIZE: usize = 3;
@@ -18,6 +19,8 @@ pub struct AbsSendTimeExtension {
 }
 
 impl Unmarshal for AbsSendTimeExtension {
+  type Error = crate::Error;
+
   /// Unmarshal parses the passed byte slice and stores the result in the members.
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where
@@ -45,6 +48,8 @@ impl MarshalSize for AbsSendTimeExtension {
 }
 
 impl Marshal for AbsSendTimeExtension {
+  type Error = crate::Error;
+
   /// MarshalTo serializes the members to buffer.
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if buf.remaining_mut() < ABS_SEND_TIME_EXTENSION_SIZE {

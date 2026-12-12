@@ -1,6 +1,5 @@
-use shared::error::Error;
-
 use super::*;
+use crate::error::Error;
 
 /// RenegotiationInfo allows a Client/Server to
 /// communicate their renegotiation support

@@ -160,9 +160,9 @@ use interceptor::TstnResponderBuilder;
 use interceptor::TwccReceiverBuilder;
 use interceptor::TwccSenderBuilder;
 use interceptor::XrReportBuilder;
-use shared::error::Error;
-use shared::error::Result;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::peer_connection::configuration::behaviour_profile::BehaviourProfile;
 use crate::peer_connection::configuration::media_engine::MediaEngine;
 use crate::peer_connection::configuration::remote_bitrate_limit::REMOTE_BITRATE_LIMIT_SLOT;
@@ -2742,7 +2742,7 @@ fn register_ccfb_feedback(media_engine: &mut MediaEngine, kind: RtpCodecKind) {
 /// `remote-inbound-rtp` `packetsReceivedWithEct1`, `packetsReceivedWithCe`,
 /// `packetsReportedAsLost`, `packetsReportedAsLostButRecovered` and
 /// `packetsWithBleachedEct1Marking`. With ECN on
-/// ([`SettingEngineBuilder::with_ecn`](crate::peer_connection::configuration::setting_engine::SettingEngineBuilder::with_ecn)),
+/// ([`CongestionSettings::with_ecn`](crate::peer_connection::configuration::setting_engine::CongestionSettings::with_ecn)),
 /// a stream that negotiated it is sent ECT(1) (L4S).
 ///
 /// [`register_default_interceptors`] does this already, beside transport-wide congestion
@@ -3045,7 +3045,7 @@ pub fn configure_audio_redundancy(registry: Registry) -> Registry {
 
 /// [`configure_audio_redundancy`], with `audio_redundancy` deciding when a local stream is
 /// sent in RED. The peer connection installs it, with
-/// [`SettingEngineBuilder::with_audio_redundancy`](crate::peer_connection::configuration::setting_engine::SettingEngineBuilder::with_audio_redundancy),
+/// [`MediaSettings::with_audio_redundancy`](crate::peer_connection::configuration::setting_engine::MediaSettings::with_audio_redundancy),
 /// in any chain that does not fill the slot.
 pub fn configure_audio_redundancy_with(
   registry: Registry,
@@ -3060,7 +3060,7 @@ pub fn configure_audio_redundancy_with(
 /// [`configure_audio_redundancy`] with the RED interceptor `builder` makes: when a stream is
 /// sent in RED, how many earlier packets each RED packet carries (`with_redundancy`), whether
 /// the loss turns it on (`with_redundancy_on_loss`). The peer connection installs it from
-/// `SettingEngineBuilder::with_audio_redundancy`, `with_audio_redundancy_depth` and
+/// `MediaSettings::with_audio_redundancy`, `with_audio_redundancy_depth` and
 /// `with_audio_redundancy_on_loss`.
 pub fn configure_audio_redundancy_with_builder(
   registry: Registry,
@@ -3392,7 +3392,7 @@ fn video_flexfec(
 
 /// Adds ULPFEC (RFC 5109) for FEC sessions of their own (section 14.1,
 /// [`RTCPeerConnection::add_fec_session`](crate::peer_connection::RTCPeerConnection::add_fec_session),
-/// `SettingEngineBuilder::with_separate_fec_sessions`), in both directions: the encoder at
+/// `SdpSettings::with_separate_fec_sessions`), in both directions: the encoder at
 /// [`Slot::FecEncoder`] with its wire tap at [`Slot::FecWireImage`], so the FEC protects each
 /// media packet as it leaves, and the decoder at [`Slot::FecDecoder`], which keeps a decoder
 /// for every video stream so the FEC of a session finds it.

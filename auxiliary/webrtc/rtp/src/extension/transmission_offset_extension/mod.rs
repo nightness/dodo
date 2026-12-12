@@ -1,10 +1,11 @@
 use bytes::Buf;
 use bytes::BufMut;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
+
+use crate::error::Error;
+use crate::error::Result;
 
 /// The extension's encoded size in bytes.
 pub const TRANSMISSION_OFFSET_EXTENSION_SIZE: usize = 3;
@@ -34,6 +35,8 @@ pub struct TransmissionOffsetExtension {
 }
 
 impl Unmarshal for TransmissionOffsetExtension {
+  type Error = crate::Error;
+
   fn unmarshal<B>(buf: &mut B) -> Result<Self>
   where
     Self: Sized,
@@ -57,6 +60,8 @@ impl MarshalSize for TransmissionOffsetExtension {
 }
 
 impl Marshal for TransmissionOffsetExtension {
+  type Error = crate::Error;
+
   /// # Errors
   ///
   /// Fails for an offset that does not fit 24 bits.
@@ -67,10 +72,7 @@ impl Marshal for TransmissionOffsetExtension {
     if !(TRANSMISSION_OFFSET_MIN..=TRANSMISSION_OFFSET_MAX)
       .contains(&self.offset)
     {
-      return Err(Error::Other(format!(
-        "toffset: {} does not fit a signed 24-bit field",
-        self.offset
-      )));
+      return Err(Error::TransmissionOffsetOutOfRange(self.offset));
     }
     buf.put_u8((self.offset >> 16) as u8);
     buf.put_u16(self.offset as u16);

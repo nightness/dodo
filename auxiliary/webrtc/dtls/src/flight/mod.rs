@@ -10,10 +10,9 @@ pub(crate) mod flight6;
 
 use std::fmt;
 
-use shared::error::Error;
-
 use crate::alert::*;
 use crate::config::HandshakeConfig;
+use crate::error::Error;
 use crate::handshake::handshake_cache::*;
 use crate::handshaker::*;
 use crate::record_layer::*;

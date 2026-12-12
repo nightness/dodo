@@ -19,11 +19,12 @@
 //! (`0x1000`).
 
 use bytes::BufMut;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
+
+use crate::error::Error;
+use crate::error::Result;
 
 /// Encoded size of an SDR [`ColorSpaceExtension`] without HDR metadata (4 bytes).
 pub const COLOR_SPACE_SDR_SIZE: usize = 4;
@@ -93,6 +94,8 @@ impl MarshalSize for ColorSpaceExtension {
 }
 
 impl Marshal for ColorSpaceExtension {
+  type Error = crate::Error;
+
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     let size = self.marshal_size();
     if buf.remaining_mut() < size {
@@ -124,6 +127,8 @@ impl Marshal for ColorSpaceExtension {
 }
 
 impl Unmarshal for ColorSpaceExtension {
+  type Error = crate::Error;
+
   fn unmarshal<B: bytes::Buf>(buf: &mut B) -> Result<Self> {
     let rem = buf.remaining();
     if rem != COLOR_SPACE_SDR_SIZE && rem != COLOR_SPACE_HDR_SIZE {

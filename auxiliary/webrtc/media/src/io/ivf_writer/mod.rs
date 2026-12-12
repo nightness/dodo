@@ -9,9 +9,9 @@ use bytes::Bytes;
 use bytes::BytesMut;
 use rtp::codec::av1::Av1Depacketizer;
 use rtp::packetizer::Depacketizer;
-use shared::error::Error;
-use shared::error::Result;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::io::Writer;
 use crate::io::ivf_reader::IVFFileHeader;
 

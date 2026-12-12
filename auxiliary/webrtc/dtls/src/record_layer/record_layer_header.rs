@@ -13,9 +13,9 @@ use std::io::Write;
 use byteorder::BigEndian;
 use byteorder::ReadBytesExt;
 use byteorder::WriteBytesExt;
-use shared::error::*;
 
 use crate::content::*;
+use crate::error::*;
 
 /// Length of the DTLS record header in bytes.
 pub const RECORD_LAYER_HEADER_SIZE: usize = 13;

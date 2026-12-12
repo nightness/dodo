@@ -20,11 +20,11 @@ use rtcp::source_description::SdesType;
 use rtcp::source_description::SourceDescription;
 use rtcp::source_description::SourceDescriptionChunk;
 use rtcp::source_description::SourceDescriptionItem;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::MarshalSize;
 use shared::time::SystemInstant;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::media_stream::track::MediaStreamTrackId;
 use crate::media_stream::track_state::MediaStreamTrackState;
 use crate::peer_connection::configuration::media_engine::MediaEngine;
@@ -53,6 +53,8 @@ use crate::rtp_transceiver::rtp_sender::rtp_codec::find_receive_fec_format;
 use crate::rtp_transceiver::rtp_sender::rtp_codec::find_rtx_payload_type;
 use crate::rtp_transceiver::rtp_sender::rtp_coding_parameters::RTCRtpCodingParameters;
 use crate::rtp_transceiver::rtp_sender::rtp_coding_parameters::RTCRtpRtxParameters;
+#[cfg(test)]
+use crate::rtp_transceiver::rtp_sender::rtp_header_extension_capability::RTCRtpHeaderExtensionCapability;
 use crate::statistics::accumulator::RTCStatsAccumulator;
 
 /// How soon after a simulcast layer (a `mid`/`rid`) was bound to an SSRC it may move to another.
@@ -198,10 +200,10 @@ pub(crate) struct InterceptorHandlerContext {
   /// The transceiver whose receiver bound a stream for the packet being read
   /// (`InterceptorHandler::ensure_remote_stream_bound`).
   newly_bound: Option<usize>,
-  /// `SettingEngineBuilder::with_source_departure_ends_track`: a remote track whose SSRCs
+  /// `MediaSettings::with_source_departure_ends_track`: a remote track whose SSRCs
   /// have all left (BYE, RTP timeout) ends instead of being muted (RFC 8830 section 3).
   source_departure_ends_track: bool,
-  /// `SettingEngineBuilder::with_rtp_timeout_mutes_track`: a remote source that timed out
+  /// `MediaSettings::with_rtp_timeout_mutes_track`: a remote source that timed out
   /// mutes its track as a BYE does.
   rtp_timeout_mutes_track: bool,
   /// The SSRC an RTCP session reports from while the connection sends no media, as the
@@ -317,7 +319,7 @@ impl InterceptorHandlerContext {
     }
   }
 
-  /// `SettingEngineBuilder::with_source_departure_ends_track`.
+  /// `MediaSettings::with_source_departure_ends_track`.
   pub(crate) fn with_source_departure_ending_tracks(
     mut self,
     ends: bool,
@@ -326,13 +328,13 @@ impl InterceptorHandlerContext {
     self
   }
 
-  /// `SettingEngineBuilder::with_rtp_timeout_mutes_track`.
+  /// `MediaSettings::with_rtp_timeout_mutes_track`.
   pub(crate) fn with_rtp_timeout_muting(mut self, mutes: bool) -> Self {
     self.rtp_timeout_mutes_track = mutes;
     self
   }
 
-  /// `SettingEngineBuilder::with_sdes_header_extensions_on_every_packet`.
+  /// `MediaSettings::with_sdes_header_extensions_on_every_packet`.
   pub(crate) fn with_sdes_header_extensions_on_every_packet(
     mut self,
     every: bool,
@@ -1509,7 +1511,7 @@ impl<'a> InterceptorHandler<'a> {
     packet
       .message
       .add(interceptor::RtpSession(session).attribute());
-    self.interceptor.handle_write(packet)
+    Ok(self.interceptor.handle_write(packet)?)
   }
 
   /// RFC 3550 6.6: the connection is closing, so every local SSRC says BYE. Called before
@@ -3341,11 +3343,11 @@ impl<'a> InterceptorHandler<'a> {
       _ => return Ok(()),
     };
     message.add(interceptor::RtpSession(session).attribute());
-    self.interceptor.handle_read(TaggedPacket {
+    Ok(self.interceptor.handle_read(TaggedPacket {
       now,
       transport,
       message,
-    })
+    })?)
   }
 
   fn get_rtp_header_extension_ids(
@@ -3447,7 +3449,7 @@ impl<'a>
         // or custom interceptor chain -> unmarshal and run the full `Packet::Rtcp` path.
         let rtcp_packets = rtcp::packet::unmarshal_lenient(&mut &raw[..])?;
         if rtcp_packets.is_empty() {
-          return Err(Error::Other("empty rtcp_packets".to_string()));
+          return Err(Error::EmptyRtcpPackets);
         }
         let packet = Packet::Rtcp(rtcp_packets);
         if let Some(session) = self.rtp_session
@@ -3961,7 +3963,7 @@ impl<'a>
 
   fn handle_timeout(&mut self, now: Instant) -> Result<()> {
     if self.ctx.is_dtls_handshake_complete {
-      self.interceptor.handle_timeout(now)
+      Ok(self.interceptor.handle_timeout(now)?)
     } else {
       Ok(())
     }
@@ -3976,7 +3978,7 @@ impl<'a>
   }
 
   fn close(&mut self) -> Result<()> {
-    self.interceptor.close()
+    Ok(self.interceptor.close()?)
   }
 }
 
@@ -4046,36 +4048,36 @@ mod boundary_tests {
     type Rout = TaggedPacket;
     type Wout = TaggedPacket;
     type Eout = ();
-    type Error = Error;
+    type Error = interceptor::Error;
     type Time = Instant;
 
-    fn handle_read(&mut self, msg: TaggedPacket) -> Result<()> {
+    fn handle_read(&mut self, msg: TaggedPacket) -> interceptor::Result<()> {
       self.reads.push_back(msg);
       Ok(())
     }
     fn poll_read(&mut self) -> Option<TaggedPacket> {
       self.reads.pop_front()
     }
-    fn handle_write(&mut self, msg: TaggedPacket) -> Result<()> {
+    fn handle_write(&mut self, msg: TaggedPacket) -> interceptor::Result<()> {
       self.writes.push_back(msg);
       Ok(())
     }
     fn poll_write(&mut self) -> Option<TaggedPacket> {
       self.writes.pop_front()
     }
-    fn handle_event(&mut self, _: ()) -> Result<()> {
+    fn handle_event(&mut self, _: ()) -> interceptor::Result<()> {
       Ok(())
     }
     fn poll_event(&mut self) -> Option<()> {
       None
     }
-    fn handle_timeout(&mut self, _: Instant) -> Result<()> {
+    fn handle_timeout(&mut self, _: Instant) -> interceptor::Result<()> {
       Ok(())
     }
     fn poll_timeout(&mut self) -> Option<Instant> {
       None
     }
-    fn close(&mut self) -> Result<()> {
+    fn close(&mut self) -> interceptor::Result<()> {
       Ok(())
     }
   }
@@ -4530,22 +4532,22 @@ mod stream_binding_tests {
     type Rout = TaggedPacket;
     type Wout = TaggedPacket;
     type Eout = ();
-    type Error = Error;
+    type Error = interceptor::Error;
     type Time = Instant;
 
-    fn handle_read(&mut self, _msg: TaggedPacket) -> Result<()> {
+    fn handle_read(&mut self, _msg: TaggedPacket) -> interceptor::Result<()> {
       Ok(())
     }
     fn poll_read(&mut self) -> Option<Self::Rout> {
       None
     }
-    fn handle_write(&mut self, _msg: TaggedPacket) -> Result<()> {
+    fn handle_write(&mut self, _msg: TaggedPacket) -> interceptor::Result<()> {
       Ok(())
     }
     fn poll_write(&mut self) -> Option<Self::Wout> {
       None
     }
-    fn handle_timeout(&mut self, _now: Instant) -> Result<()> {
+    fn handle_timeout(&mut self, _now: Instant) -> interceptor::Result<()> {
       Ok(())
     }
     fn poll_timeout(&mut self) -> Option<Instant> {

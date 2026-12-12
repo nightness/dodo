@@ -3,10 +3,10 @@ use std::fmt;
 use interceptor::Interceptor;
 use log::trace;
 use sdp::MediaDescription;
-use shared::error::Error;
-use shared::error::Result;
 use unicase::UniCase;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::media_stream::MediaStreamTrack;
 use crate::peer_connection::configuration::media_engine::MIME_TYPE_RTX;
 use crate::peer_connection::configuration::media_engine::MediaEngine;

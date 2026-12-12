@@ -5,12 +5,12 @@ use bytes::Buf;
 use bytes::BufMut;
 use bytes::Bytes;
 use bytes::BytesMut;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::Unmarshal;
 
 use crate::application_defined::*;
+use crate::error::Error;
+use crate::error::Result;
 use crate::extended_report::ExtendedReport;
 use crate::goodbye::*;
 use crate::header::*;
@@ -38,7 +38,12 @@ use crate::transport_feedbacks::transport_layer_nack::*;
 /// Packet represents an RTCP packet, a protocol used for out-of-band statistics and
 /// control information for an RTP session
 pub trait Packet:
-  Send + Sync + Marshal + Unmarshal + fmt::Display + fmt::Debug
+  Send
+  + Sync
+  + Marshal<Error = crate::Error>
+  + Unmarshal<Error = crate::Error>
+  + fmt::Display
+  + fmt::Debug
 {
   /// This packet's RTCP header.
   fn header(&self) -> Header;

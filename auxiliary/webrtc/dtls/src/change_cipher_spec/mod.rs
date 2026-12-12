@@ -3,9 +3,9 @@ use std::io::Write;
 
 use byteorder::ReadBytesExt;
 use byteorder::WriteBytesExt;
-use shared::error::*;
 
 use super::content::*;
+use crate::error::*;
 
 // The change cipher spec protocol exists to signal transitions in
 // ciphering strategies.  The protocol consists of a single message,

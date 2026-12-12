@@ -2,10 +2,10 @@ use crypto::BlockCipherAlgorithm;
 use crypto::RTCCrypto;
 use crypto::SecretVec;
 use crypto::StreamCipherAlgorithm;
-use shared::error::Error;
-use shared::error::Result;
 
 use crate::cipher::crypto_error;
+use crate::error::Error;
+use crate::error::Result;
 
 pub const LABEL_SRTP_ENCRYPTION: u8 = 0x00;
 pub const LABEL_SRTP_AUTHENTICATION_TAG: u8 = 0x01;

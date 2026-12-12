@@ -4,12 +4,12 @@ use std::io::Read;
 use std::io::Write;
 
 use record_layer_header::*;
-use shared::error::*;
 
 use super::content::*;
 use crate::alert::Alert;
 use crate::application_data::ApplicationData;
 use crate::change_cipher_spec::ChangeCipherSpec;
+use crate::error::*;
 use crate::handshake::Handshake;
 
 /*
@@ -88,7 +88,7 @@ impl RecordLayer {
       ContentType::Handshake => {
         Content::Handshake(Handshake::unmarshal(reader)?)
       }
-      _ => return Err(Error::Other("Invalid Content Type".to_owned())),
+      _ => return Err(Error::ErrInvalidContentType),
     };
 
     Ok(RecordLayer {

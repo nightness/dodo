@@ -1,7 +1,8 @@
 use crypto::ActiveKeyExchange;
 use crypto::KeyExchangeAlgorithm;
 use crypto::RTCCrypto;
-use shared::error::*;
+
+use crate::error::*;
 
 // https://www.iana.org/assignments/tls-parameters/tls-parameters.xml#tls-parameters-8
 #[repr(u16)]
@@ -69,7 +70,7 @@ impl NamedCurveKeypair {
 fn key_share_error(error: crypto::CryptoError) -> Error {
   match error {
     crypto::CryptoError::InvalidPublicKey => Error::ErrInvalidKeyShare,
-    other => Error::Crypto(other.to_string()),
+    other => Error::Crypto(other),
   }
 }
 
@@ -126,7 +127,7 @@ impl NamedCurve {
   ) -> Result<NamedCurveKeypair> {
     let active = crypto
       .start_key_exchange(self.crypto_algorithm()?)
-      .map_err(|error| Error::Crypto(error.to_string()))?;
+      .map_err(Error::Crypto)?;
     let public_key = active.public_key().to_vec();
     Ok(NamedCurveKeypair {
       curve: self,

@@ -8,12 +8,12 @@ use std::fmt;
 
 use bytes::Buf;
 use bytes::BufMut;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::header::*;
 use crate::packet::*;
 use crate::util::*;
@@ -203,6 +203,8 @@ impl MarshalSize for LayerRefreshRequest {
 }
 
 impl Marshal for LayerRefreshRequest {
+  type Error = crate::Error;
+
   fn marshal_to(&self, buf: &mut [u8]) -> Result<usize> {
     // The FCI contains one or more entries.
     if self.entries.is_empty() {
@@ -248,6 +250,8 @@ impl Marshal for LayerRefreshRequest {
 }
 
 impl Unmarshal for LayerRefreshRequest {
+  type Error = crate::Error;
+
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where
     Self: Sized,

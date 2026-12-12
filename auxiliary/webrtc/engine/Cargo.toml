@@ -26,6 +26,18 @@ deterministic = ["shared/deterministic", "crypto/deterministic"]
   "turn/crypto-aws-lc-rs",
   "sframe/crypto-aws-lc-rs",
 ]
+"crypto-aws-lc-fips" = [
+  "crypto-aws-lc-rs",
+  "crypto/crypto-aws-lc-fips",
+  "dtls/crypto-aws-lc-fips",
+  "rustls/fips",
+  "rcgen/fips",
+  "ice/crypto-aws-lc-fips",
+  "stun/crypto-aws-lc-fips",
+  "srtp/crypto-aws-lc-fips",
+  "turn/crypto-aws-lc-fips",
+  "sframe/crypto-aws-lc-fips",
+]
 
 [dependencies]
 base64 = { version = "0.22.1" }
@@ -54,6 +66,7 @@ sframe = { path = "../sframe", package = "dodo_webrtc_sframe", default-features 
 shared = { path = "../shared", package = "dodo_webrtc_shared", default-features = false, features = ["marshal", "replay"] }
 srtp = { path = "../srtp", package = "dodo_webrtc_srtp", default-features = false }
 stun = { path = "../stun", package = "dodo_webrtc_stun", default-features = false }
+thiserror = { version = "2.0.18" }
 turn = { path = "../turn", package = "dodo_webrtc_turn", default-features = false }
 unicase = { version = "2.8" }
 url = { version = "2.5.0" }

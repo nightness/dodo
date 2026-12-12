@@ -25,7 +25,6 @@ use std::time::Duration;
 use std::time::Instant;
 
 use sansio::Protocol;
-use shared::error::Error;
 
 use super::buffer::JitterBuffer as Buffer;
 use super::buffer::Rejected;
@@ -35,6 +34,7 @@ use super::sequence::TimestampExtender;
 use crate::Interceptor;
 use crate::Packet;
 use crate::TaggedPacket;
+use crate::error::Error;
 use crate::stream_info::StreamInfo;
 
 /// Default playout depth: enough to absorb ordinary network jitter without adding audible delay.

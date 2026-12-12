@@ -9,11 +9,12 @@
 use bytes::Buf;
 use bytes::BufMut;
 use bytes::Bytes;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
+
+use crate::error::Error;
+use crate::error::Result;
 
 /// PacketType specifies the type of an RTCP packet
 /// RTCP packet types registered with IANA. See: <https://www.iana.org/assignments/rtp-parameters/rtp-parameters.xhtml#rtp-parameters-4>
@@ -200,6 +201,8 @@ impl MarshalSize for Header {
 }
 
 impl Marshal for Header {
+  type Error = crate::Error;
+
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if self.count > 31 {
       return Err(Error::InvalidHeader);
@@ -228,6 +231,8 @@ impl Marshal for Header {
 }
 
 impl Unmarshal for Header {
+  type Error = crate::Error;
+
   /// Unmarshal decodes the Header from binary
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where

@@ -1,10 +1,11 @@
 use bytes::Buf;
 use bytes::BufMut;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
+
+use crate::error::Error;
+use crate::error::Result;
 
 /// The element's size without the clock offset.
 pub const ABS_CAPTURE_TIME_EXTENSION_SIZE: usize = 8;
@@ -39,6 +40,8 @@ pub struct AbsCaptureTimeExtension {
 }
 
 impl Unmarshal for AbsCaptureTimeExtension {
+  type Error = crate::Error;
+
   /// # Errors
   ///
   /// Fails for an element that is neither 8 nor 16 bytes.
@@ -72,6 +75,8 @@ impl MarshalSize for AbsCaptureTimeExtension {
 }
 
 impl Marshal for AbsCaptureTimeExtension {
+  type Error = crate::Error;
+
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if buf.remaining_mut() < self.marshal_size() {
       return Err(Error::ErrBufferTooSmall);

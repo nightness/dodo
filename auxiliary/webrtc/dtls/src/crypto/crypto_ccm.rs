@@ -14,9 +14,9 @@ use std::sync::Arc;
 use crypto::AeadAlgorithm;
 use crypto::AeadCipher;
 use crypto::RTCCryptoProvider;
-use shared::error::*;
 
 use super::*;
+use crate::error::*;
 use crate::record_layer::record_layer_header::*;
 
 const CRYPTO_CCM_NONCE_LENGTH: usize = 12;

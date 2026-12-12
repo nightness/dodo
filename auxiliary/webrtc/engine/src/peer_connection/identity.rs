@@ -8,10 +8,9 @@
 //! associations made with those fingerprints, and it is discarded when the remote
 //! description's fingerprints change.
 
-use shared::error::Error;
-use shared::error::Result;
-
 use super::RTCPeerConnection;
+use crate::error::Error;
+use crate::error::Result;
 use crate::peer_connection::sdp::extract_fingerprints;
 use crate::peer_connection::transport::dtls::fingerprint::RTCDtlsFingerprint;
 use crate::peer_connection::transport::dtls::fingerprint::fingerprint_hash;

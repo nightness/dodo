@@ -8,9 +8,8 @@
 //! attributes are expressed.
 use std::fmt;
 
-use shared::error::Result;
-
 use super::session::ATTR_KEY_CANDIDATE;
+use crate::error::Result;
 use crate::grammar::invalid;
 use crate::grammar::syntax;
 use crate::grammar::{self};
@@ -173,6 +172,7 @@ impl Address {
 
 /// The bandwidth modifiers (`bwtype`) the WebRTC specifications use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum BandwidthKind {
   /// `CT`, conference total, in kilobits per second (RFC 8866 section 5.8).
   ConferenceTotal,

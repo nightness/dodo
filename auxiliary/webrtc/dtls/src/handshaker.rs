@@ -2,12 +2,12 @@ use std::fmt;
 use std::time::Instant;
 
 use log::*;
-use shared::error::*;
 
 use crate::alert::AlertDescription;
 use crate::alert::AlertLevel;
 use crate::conn::*;
 use crate::content::*;
+use crate::error::*;
 
 //use std::io::BufWriter;
 

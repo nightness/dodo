@@ -55,10 +55,10 @@ use std::collections::VecDeque;
 use std::time::Instant;
 
 use sansio::Protocol;
-use shared::error::Error;
 
 use crate::Interceptor;
 use crate::TaggedPacket;
+use crate::error::Error;
 use crate::stream_info::StreamInfo;
 
 /// A flat list of interceptors, driven as one [`Protocol`].

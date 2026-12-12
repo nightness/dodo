@@ -13,11 +13,10 @@ use std::net::SocketAddr;
 use std::time::Duration;
 use std::time::Instant;
 
-use shared::error::*;
-
 use crate::addr::AlternateServer;
 use crate::addr::MappedAddress;
 use crate::attributes::*;
+use crate::error::*;
 use crate::error_code::CODE_TRY_ALTERNATE;
 use crate::error_code::ErrorCodeAttribute;
 use crate::message::*;

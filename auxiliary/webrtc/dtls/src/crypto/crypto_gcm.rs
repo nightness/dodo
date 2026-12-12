@@ -9,9 +9,9 @@ use std::sync::Arc;
 use crypto::AeadAlgorithm;
 use crypto::AeadCipher;
 use crypto::RTCCryptoProvider;
-use shared::error::*;
 
 use super::*;
+use crate::error::*;
 use crate::record_layer::record_layer_header::*;
 
 const CRYPTO_GCM_TAG_LENGTH: usize = 16;
@@ -162,9 +162,7 @@ impl CryptoGcm {
     let out = &r[RECORD_LAYER_HEADER_SIZE + 8..];
     if out.len() < CRYPTO_GCM_TAG_LENGTH {
       // Too short to hold the auth tag; the AEAD would reject it.
-      return Err(Error::Other(
-        "DTLS AES-GCM record too short for tag".to_string(),
-      ));
+      return Err(Error::AesGcmRecordTooShortForTag);
     }
     let tag_start = out.len() - CRYPTO_GCM_TAG_LENGTH;
 

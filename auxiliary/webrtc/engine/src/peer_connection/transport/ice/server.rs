@@ -1,7 +1,8 @@
 use serde::Deserialize;
 use serde::Serialize;
-use shared::error::Error;
-use shared::error::Result;
+
+use crate::error::Error;
+use crate::error::Result;
 
 /// ICEServer describes a single STUN and TURN server that can be used by
 /// the ICEAgent to establish a connection with a peer.
@@ -28,7 +29,7 @@ impl RTCIceServer {
   /// section 8.1's "A 'stuns' URI containing an IP address MUST be rejected" binds the STUN
   /// client that would use it, so gathering rejects it (`EngineSrflx`).
   pub(crate) fn parse_url(&self, url_str: &str) -> Result<ice::url::Url> {
-    ice::url::Url::parse_url_lenient(url_str)
+    Ok(ice::url::Url::parse_url_lenient(url_str)?)
   }
 
   /// W3C "set a configuration", for one server: `urls` is not empty, and each url passes
@@ -56,7 +57,9 @@ impl RTCIceServer {
     // "hostAndPortURL is failure": a host or a port the URL parser refuses is a
     // SyntaxError like the textual checks above.
     self.urls().map_err(|err| match err {
-      Error::Url(_) => Error::ErrInvalidUrl,
+      Error::Url(_) | Error::Ice(ice::Error::UrlParse(_)) => {
+        Error::ErrInvalidUrl
+      }
       err => err,
     })?;
     Ok(())
@@ -219,7 +222,11 @@ mod test {
 
     for (ice_server, expected_err) in tests {
       if let Err(err) = ice_server.urls() {
-        assert_eq!(err, expected_err, "{ice_server:?} with err {err:?}");
+        assert_eq!(
+          err.to_string(),
+          expected_err.to_string(),
+          "{ice_server:?} with err {err:?}"
+        );
       } else {
         panic!("expected error, but got ok");
       }
@@ -234,12 +241,16 @@ mod test {
         username: "unittest".to_owned(),
         credential: String::new(),
       },
-      Error::ErrStunQuery,
+      Error::Ice(ice::Error::ErrStunQuery),
     )];
 
     for (ice_server, expected_err) in tests {
       if let Err(err) = ice_server.urls() {
-        assert_eq!(err, expected_err, "{ice_server:?} with err {err:?}");
+        assert_eq!(
+          err.to_string(),
+          expected_err.to_string(),
+          "{ice_server:?} with err {err:?}"
+        );
       } else {
         panic!("expected error, but got ok");
       }

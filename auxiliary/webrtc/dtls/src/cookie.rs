@@ -14,10 +14,10 @@ use std::time::Instant;
 
 use crypto::HmacAlgorithm;
 use crypto::RTCCryptoProvider;
-use shared::error::Error;
-use shared::error::Result;
 use zeroize::Zeroize;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::handshake::handshake_header::HANDSHAKE_HEADER_LENGTH;
 use crate::handshake::handshake_message_client_hello::MAX_SESSION_ID_LENGTH;
 use crate::handshake::handshake_random::HANDSHAKE_RANDOM_LENGTH;
@@ -211,7 +211,7 @@ impl CookieSecrets {
       provider
         .random()
         .fill_secret(&mut secret)
-        .map_err(|err| Error::Crypto(err.to_string()))?;
+        .map_err(Error::Crypto)?;
       // The secret before stays good for one more lifetime; one that has been idle for
       // two is too old to vouch for anything.
       let recent = age.is_some_and(|age| age < 2 * COOKIE_SECRET_LIFETIME);
@@ -254,7 +254,7 @@ impl CookieSecrets {
     let mut mac = provider
       .crypto()
       .new_hmac(HmacAlgorithm::Sha256, secret)
-      .map_err(|err| Error::Crypto(err.to_string()))?;
+      .map_err(Error::Crypto)?;
     let mut tag = vec![0u8; mac.output_len()];
     mac
       .sign(
@@ -269,7 +269,7 @@ impl CookieSecrets {
         ],
         &mut tag,
       )
-      .map_err(|err| Error::Crypto(err.to_string()))?;
+      .map_err(Error::Crypto)?;
     let mut cookie = [0u8; STATELESS_COOKIE_LENGTH];
     cookie.copy_from_slice(&tag[..STATELESS_COOKIE_LENGTH]);
     Ok(cookie)
@@ -305,7 +305,7 @@ impl CookieSecrets {
   ) -> Result<[u8; STATELESS_COOKIE_LENGTH]> {
     self.rotate(now, provider)?;
     let Some((secret, _)) = &self.current else {
-      return Err(Error::Crypto("no cookie secret".to_owned()));
+      return Err(Error::MissingCookieSecret);
     };
     Self::mac(secret, provider, remote, hello)
   }

@@ -28,9 +28,6 @@
 use std::fmt;
 use std::str::FromStr;
 
-use shared::error::Error;
-use shared::error::Result;
-
 use crate::codec::dependency_descriptor::DecodeTargetIndication;
 use crate::codec::dependency_descriptor::FrameDependencyStructure;
 use crate::codec::dependency_descriptor::FrameDependencyTemplate;
@@ -40,6 +37,8 @@ use crate::codec::vp8::Vp8TemporalLayer;
 use crate::codec::vp9::Vp9FrameInfo;
 use crate::codec::vp9::Vp9PictureGroupEntry;
 use crate::codec::vp9::Vp9ScalabilityStructure;
+use crate::error::Error;
+use crate::error::Result;
 
 /// How the spatial layers of a mode depend on each other (the "Inter-layer dependency" column
 /// of the specification's table, and its `_KEY` suffix).
@@ -279,7 +278,7 @@ impl FromStr for ScalabilityMode {
       .iter()
       .copied()
       .find(|mode| mode.as_str() == s)
-      .ok_or_else(|| Error::Other(format!("\"{s}\" is not a scalability mode")))
+      .ok_or_else(|| Error::UnknownScalabilityMode(s.to_owned()))
   }
 }
 
@@ -679,9 +678,7 @@ impl ScalabilityPattern {
         match (u16::try_from(width), u16::try_from(height)) {
           (Ok(width), Ok(height)) => resolutions.push((width, height)),
           _ => {
-            return Err(Error::Other(format!(
-              "VP9 scalability structure: {width}x{height} does not fit 16 bits"
-            )));
+            return Err(Error::Vp9ResolutionOutOfRange { width, height });
           }
         }
       }
@@ -689,9 +686,7 @@ impl ScalabilityPattern {
     let mut picture_group = vec![];
     if !flexible_mode {
       if mode.has_temporal_shift() {
-        return Err(Error::Other(format!(
-          "VP9 non-flexible mode cannot carry {mode}: its spatial layers have different temporal structures"
-        )));
+        return Err(Error::Vp9NonFlexibleTemporalShift(mode.as_str()));
       }
       // (TID, P_DIFF) of each picture of one period, from the key picture on.
       let group: &[(u8, u8)] = match mode.temporal_layers() {

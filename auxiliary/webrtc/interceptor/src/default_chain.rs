@@ -27,7 +27,6 @@ use std::time::Instant;
 
 use sansio::Protocol;
 use shared::TransportContext;
-use shared::error::Error;
 use shared::marshal::MarshalSize;
 use shared::time::SystemInstant;
 
@@ -50,6 +49,7 @@ use crate::circuit_breaker::CircuitBreakerHandle;
 use crate::circuit_breaker::CircuitBreakerInterceptor;
 use crate::circuit_breaker::PacketSize as CircuitBreakerPacketSize;
 use crate::circuit_breaker::WeakCircuitBreakerHandle;
+use crate::error::Error;
 use crate::gcc::estimator::Gcc;
 use crate::gcc::l4s::EcnReaction;
 use crate::gcc::loss_based_v2::LossBasedEstimator;

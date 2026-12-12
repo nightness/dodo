@@ -3,10 +3,10 @@ use std::fmt::Display;
 use sdp::description::session::SessionDescription;
 use serde::Deserialize;
 use serde::Serialize;
-use shared::error::Error;
-use shared::error::Result;
 
 use super::sdp_type::RTCSdpType;
+use crate::error::Error;
+use crate::error::Result;
 
 /// Represents a session description in the SDP offer/answer model.
 ///
@@ -501,7 +501,7 @@ impl RTCSessionDescription {
     )
     .map_err(|err| Error::SdpSyntaxError {
       line_number: err.line_number,
-      error: Box::new(err.error),
+      error: Box::new(err.error.into()),
     })
   }
 

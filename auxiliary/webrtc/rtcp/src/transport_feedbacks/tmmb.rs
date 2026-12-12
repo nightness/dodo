@@ -10,12 +10,12 @@ use std::fmt;
 use bytes::Buf;
 use bytes::BufMut;
 use bytes::Bytes;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::header::*;
 use crate::packet::*;
 use crate::util::*;
@@ -199,6 +199,8 @@ impl MarshalSize for TemporaryMaximumBitrateRequest {
 }
 
 impl Marshal for TemporaryMaximumBitrateRequest {
+  type Error = crate::Error;
+
   fn marshal_to(&self, buf: &mut [u8]) -> Result<usize> {
     // RFC 5104 4.2.1.1: the FCI "SHALL contain one or more FCI entries".
     if self.entries.is_empty() {
@@ -215,6 +217,8 @@ impl Marshal for TemporaryMaximumBitrateRequest {
 }
 
 impl Unmarshal for TemporaryMaximumBitrateRequest {
+  type Error = crate::Error;
+
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where
     Self: Sized,
@@ -287,6 +291,8 @@ impl MarshalSize for TemporaryMaximumBitrateNotification {
 }
 
 impl Marshal for TemporaryMaximumBitrateNotification {
+  type Error = crate::Error;
+
   fn marshal_to(&self, buf: &mut [u8]) -> Result<usize> {
     marshal_tmmb(
       buf,
@@ -299,6 +305,8 @@ impl Marshal for TemporaryMaximumBitrateNotification {
 }
 
 impl Unmarshal for TemporaryMaximumBitrateNotification {
+  type Error = crate::Error;
+
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where
     Self: Sized,

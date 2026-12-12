@@ -1,12 +1,11 @@
 use std::fmt;
 
-use shared::error::Error;
-
 use super::flight0::*;
 use super::flight4::*;
 use super::*;
 use crate::config::HandshakeConfig;
 use crate::content::*;
+use crate::error::Error;
 use crate::handshake::handshake_message_hello_verify_request::*;
 use crate::handshake::*;
 use crate::record_layer::record_layer_header::*;

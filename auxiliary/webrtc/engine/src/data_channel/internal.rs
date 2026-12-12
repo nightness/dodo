@@ -5,12 +5,12 @@ use sansio::Protocol;
 use sctp::PayloadProtocolIdentifier;
 use sctp::ReliabilityType;
 use sctp::StreamId;
-use shared::error::Error;
-use shared::error::Result;
 
 use crate::data_channel::RTCDataChannelId;
 use crate::data_channel::parameters::DataChannelParameters;
 use crate::data_channel::state::RTCDataChannelState;
+use crate::error::Error;
+use crate::error::Result;
 
 #[derive(Clone)]
 pub(crate) struct RTCDataChannelInternal {

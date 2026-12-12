@@ -3,9 +3,9 @@
 
 use crypto::HashAlgorithm;
 use crypto::RTCCrypto;
-use shared::error::*;
 
 use crate::attributes::*;
+use crate::error::*;
 use crate::integrity::CREDENTIALS_SEP;
 use crate::message::*;
 use crate::opaque::opaque_string;
@@ -31,16 +31,15 @@ impl Userhash {
   ) -> Result<Self> {
     let input =
       [opaque_string(username)?, opaque_string(realm)?].join(CREDENTIALS_SEP);
-    let hash = crypto
-      .hash(HashAlgorithm::Sha256, input.as_bytes())
-      .map_err(|e| Error::Crypto(e.to_string()))?;
+    let hash = crypto.hash(HashAlgorithm::Sha256, input.as_bytes())?;
     let value: [u8; USERHASH_SIZE] =
-      hash.as_slice().try_into().map_err(|_| {
-        Error::Crypto(format!(
-          "provider returned an invalid SHA-256 digest length: {}",
-          hash.len()
-        ))
-      })?;
+      hash
+        .as_slice()
+        .try_into()
+        .map_err(|_| Error::InvalidDigestLength {
+          actual: hash.len(),
+          expected: USERHASH_SIZE,
+        })?;
     Ok(Self(value))
   }
 }

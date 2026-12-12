@@ -1,7 +1,6 @@
 use std::fmt;
 
 use log::*;
-use shared::error::Error;
 
 use super::flight1::client_hello_extensions;
 use super::flight5::*;
@@ -10,6 +9,7 @@ use crate::cipher_suite::cipher_suite_for_id;
 use crate::compression_methods::*;
 use crate::config::*;
 use crate::content::*;
+use crate::error::Error;
 use crate::extension::extension_use_srtp::*;
 use crate::extension::*;
 use crate::find_matching_cipher_suite;
@@ -396,10 +396,7 @@ fn process_server_hello(
               alert_level: AlertLevel::Fatal,
               alert_description: AlertDescription::IllegalParameter,
             }),
-            Some(Error::Other(
-              "the server selected an application protocol not offered"
-                .to_owned(),
-            )),
+            Some(Error::UnexpectedAlpnProtocol),
           ));
         }
       },

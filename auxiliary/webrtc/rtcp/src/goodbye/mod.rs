@@ -4,12 +4,12 @@ use std::fmt;
 use bytes::Buf;
 use bytes::BufMut;
 use bytes::Bytes;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::header::*;
 use crate::packet::*;
 use crate::util::*;
@@ -86,6 +86,8 @@ impl MarshalSize for Goodbye {
 }
 
 impl Marshal for Goodbye {
+  type Error = crate::Error;
+
   /// marshal_to encodes the packet in binary.
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if self.sources.len() > COUNT_MAX {
@@ -136,6 +138,8 @@ impl Marshal for Goodbye {
 }
 
 impl Unmarshal for Goodbye {
+  type Error = crate::Error;
+
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where
     Self: Sized,

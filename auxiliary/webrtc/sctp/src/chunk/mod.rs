@@ -27,9 +27,9 @@ use bytes::BufMut;
 use bytes::Bytes;
 use bytes::BytesMut;
 use chunk_header::*;
-use shared::error::Error;
-use shared::error::Result;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::util::get_padding_size;
 
 pub(crate) trait Chunk: fmt::Display + fmt::Debug + Send + Sync {

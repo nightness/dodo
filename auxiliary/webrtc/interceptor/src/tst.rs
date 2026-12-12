@@ -15,12 +15,12 @@ use rtcp::payload_feedbacks::video_back_channel_message::VbcmEntry;
 use rtcp::payload_feedbacks::video_back_channel_message::VideoBackChannelMessage;
 use sansio::Protocol;
 use shared::TransportContext;
-use shared::error::Error;
 
 use crate::AttributedPacket;
 use crate::Interceptor;
 use crate::Packet;
 use crate::TaggedPacket;
+use crate::error::Error;
 use crate::stream_info::StreamInfo;
 
 /// Whether `a` is after `b` in the 8-bit command sequence space (RFC 5104 4.3.3.2: "the

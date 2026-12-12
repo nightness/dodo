@@ -1,14 +1,13 @@
 //! The TLS 1.3 handshake messages DTLS 1.3 carries (RFC 8446 section 4, RFC 9147 sections 5.2
 //! to 5.4 and 9), as bodies: what follows the handshake header.
 
-use shared::error::Error;
-use shared::error::Result;
-
 use super::DTLS1_2_WIRE_VERSION;
 use super::DTLS1_3_WIRE_VERSION;
 use super::certificate_checks::OidFilter;
 use super::certificate_checks::parse_oid_filters;
 use super::codec::*;
+use crate::error::Error;
+use crate::error::Result;
 
 pub(crate) const CLIENT_HELLO: u8 = 1;
 pub(crate) const SERVER_HELLO: u8 = 2;
@@ -546,9 +545,9 @@ pub(crate) fn parse_key_update(
   match body {
     [0] => Ok(false),
     [1] => Ok(true),
-    [_] => Err(refuse(
+    [other] => Err(refuse(
       alert::ILLEGAL_PARAMETER,
-      Error::Other("KeyUpdate.request_update is neither 0 nor 1".to_owned()),
+      Error::InvalidKeyUpdateRequest(*other),
     )),
     _ => Err(decode_error(Error::ErrLengthMismatch)),
   }
@@ -592,7 +591,7 @@ pub(crate) fn parse_new_connection_id(
   if usage != CID_IMMEDIATE && usage != CID_SPARE {
     return Err(refuse(
       alert::ILLEGAL_PARAMETER,
-      Error::Other("NewConnectionId.usage is neither value".to_owned()),
+      Error::InvalidConnectionIdUsage(usage),
     ));
   }
   Ok((connection_ids, usage))

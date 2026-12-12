@@ -170,7 +170,7 @@ pub(crate) fn ice_agent_config(
   setting_engine: &SettingEngine,
 ) -> Result<AgentConfig> {
   let mut candidate_types = vec![];
-  if setting_engine.candidates.ice_lite {
+  if setting_engine.ice.lite {
     candidate_types.push(ice::candidate::CandidateType::Host);
   } else if configuration.ice_transport_policy == RTCIceTransportPolicy::Relay {
     candidate_types.push(ice::candidate::CandidateType::Relay);
@@ -189,82 +189,64 @@ pub(crate) fn ice_agent_config(
     && (software.len() > stun::textattrs::MAX_TEXT_B
       || software.chars().count() >= stun::textattrs::MAX_TEXT_CHARS)
   {
-    return Err(Error::ErrAttributeSizeOverflow);
+    return Err(stun::Error::ErrAttributeSizeOverflow.into());
   }
 
-  let network_types = if setting_engine.candidates.ice_network_types.is_empty()
-  {
+  let network_types = if setting_engine.ice.network_types.is_empty() {
     ice::network_type::supported_network_types()
   } else {
-    setting_engine.candidates.ice_network_types.clone()
+    setting_engine.ice.network_types.clone()
   };
 
   Ok(AgentConfig {
-    lite: setting_engine.candidates.ice_lite,
-    candidate_pair_proposals: setting_engine
-      .candidates
-      .candidate_pair_proposals,
+    lite: setting_engine.ice.lite,
+    candidate_pair_proposals: setting_engine.ice.candidate_pair_proposals,
     urls: validated_servers,
-    disconnected_timeout: setting_engine.timeout.ice_disconnected_timeout,
-    failed_timeout: setting_engine.timeout.ice_failed_timeout,
-    keepalive_interval: setting_engine.timeout.ice_keepalive_interval,
+    disconnected_timeout: setting_engine.ice.disconnected_timeout,
+    failed_timeout: setting_engine.ice.failed_timeout,
+    keepalive_interval: setting_engine.ice.keepalive_interval,
     candidate_types,
     network_types,
     check_interval: setting_engine
-      .timeout
-      .ice_check_interval
+      .ice
+      .check_interval
       .unwrap_or(std::time::Duration::from_millis(0)),
-    max_binding_requests: setting_engine.timeout.ice_max_binding_requests,
-    host_acceptance_min_wait: setting_engine
-      .timeout
-      .ice_host_acceptance_min_wait,
-    srflx_acceptance_min_wait: setting_engine
-      .timeout
-      .ice_srflx_acceptance_min_wait,
-    prflx_acceptance_min_wait: setting_engine
-      .timeout
-      .ice_prflx_acceptance_min_wait,
-    relay_acceptance_min_wait: setting_engine
-      .timeout
-      .ice_relay_acceptance_min_wait,
-    multicast_dns_mode: setting_engine.multicast_dns.mode,
-    multicast_dns_local_name: setting_engine.multicast_dns.local_name.clone(),
-    multicast_dns_local_ip: setting_engine.multicast_dns.local_ip,
-    multicast_dns_query_timeout: setting_engine.multicast_dns.timeout,
-    multicast_dns_first_query_delay: setting_engine
-      .multicast_dns
-      .first_query_delay,
+    max_binding_requests: setting_engine.ice.max_binding_requests,
+    host_acceptance_min_wait: setting_engine.ice.host_acceptance_min_wait,
+    srflx_acceptance_min_wait: setting_engine.ice.srflx_acceptance_min_wait,
+    prflx_acceptance_min_wait: setting_engine.ice.prflx_acceptance_min_wait,
+    relay_acceptance_min_wait: setting_engine.ice.relay_acceptance_min_wait,
+    multicast_dns_mode: setting_engine.mdns.mode,
+    multicast_dns_local_name: setting_engine.mdns.local_name.clone(),
+    multicast_dns_local_ip: setting_engine.mdns.local_ip,
+    multicast_dns_query_timeout: setting_engine.mdns.timeout,
+    multicast_dns_first_query_delay: setting_engine.mdns.first_query_delay,
     multicast_dns_multi_question_delay: setting_engine
-      .multicast_dns
+      .mdns
       .multi_question_delay,
     multicast_dns_destination_reported: setting_engine
-      .multicast_dns
+      .mdns
       .destination_reported,
-    multicast_dns_unicast_response: setting_engine
-      .multicast_dns
-      .unicast_response,
-    multicast_dns_rate_limit: setting_engine.multicast_dns.rate_limit.clone(),
-    multicast_dns_fail_closed: setting_engine.multicast_dns.fail_closed,
+    multicast_dns_unicast_response: setting_engine.mdns.unicast_response,
+    multicast_dns_rate_limit: setting_engine.mdns.rate_limit.clone(),
+    multicast_dns_fail_closed: setting_engine.mdns.fail_closed,
     multicast_dns_expose_known_public_addresses: setting_engine
-      .multicast_dns
+      .mdns
       .expose_known_public_addresses,
     multicast_dns_expose_temporary_ipv6_addresses: setting_engine
-      .multicast_dns
+      .mdns
       .expose_temporary_ipv6_addresses,
-    local_ufrag: setting_engine.candidates.username_fragment.clone(),
-    local_pwd: setting_engine.candidates.password.clone(),
+    local_ufrag: setting_engine.ice.username_fragment.clone(),
+    local_pwd: setting_engine.ice.password.clone(),
     allow_loopback_remote_candidates: setting_engine
-      .candidates
+      .ice
       .allow_loopback_remote_candidates,
     allow_link_local_remote_candidates: setting_engine
-      .candidates
+      .ice
       .allow_link_local_remote_candidates,
-    remote_address_filter: setting_engine
-      .candidates
-      .remote_address_filter
-      .clone(),
+    remote_address_filter: setting_engine.ice.remote_address_filter.clone(),
     address_policy: without_bad_port_sources(
-      setting_engine.candidates.address_policy.clone(),
+      setting_engine.ice.address_policy.clone(),
     ),
     tie_breaker: setting_engine.ice.tie_breaker,
     new_tie_breaker_on_restart: setting_engine.ice.new_tie_breaker_on_restart,
@@ -283,9 +265,9 @@ pub(crate) fn ice_agent_config(
       .ice
       .pair_before_conveyed,
     software: setting_engine.ice_agent_software(),
-    nat_1to1_ips: setting_engine.candidates.nat_1to1_ips.clone(),
+    nat_1to1_ips: setting_engine.ice.nat_1to1_ips.clone(),
     nat_1to1_ip_candidate_type: match setting_engine
-      .candidates
+      .ice
       .nat_1to1_ip_candidate_type
     {
       RTCIceCandidateType::Srflx => {
@@ -303,10 +285,110 @@ pub(crate) fn ice_agent_config(
   })
 }
 
+fn validate_cnsa_2_0_settings(
+  setting_engine: &SettingEngine,
+  policy: dtls::config::Cnsa20Policy,
+  crypto: &dyn crypto::RTCCrypto,
+  certificates: &[crate::peer_connection::certificate::RTCCertificate],
+) -> Result<()> {
+  if setting_engine
+    .dtls
+    .disable_certificate_fingerprint_verification
+  {
+    return Err(Error::Cnsa20PolicyViolation(
+      "CNSA 2.0 forbids disabling certificate fingerprint verification",
+    ));
+  }
+  if setting_engine.dtls.allow_insecure_verification_algorithm {
+    return Err(Error::Cnsa20PolicyViolation(
+      "CNSA 2.0 forbids insecure verification algorithms",
+    ));
+  }
+  let required_algs = [
+    (
+      crypto::CryptoAlgorithm::KeyExchange(
+        crypto::KeyExchangeAlgorithm::SecP384r1MlKem1024,
+      ),
+      "crypto provider must support SecP384r1MLKEM1024 (use crypto-aws-lc-rs or crypto-aws-lc-fips)",
+    ),
+    (
+      crypto::CryptoAlgorithm::Aead(crypto::AeadAlgorithm::Aes256Gcm),
+      "crypto provider must support AES-256-GCM",
+    ),
+    (
+      crypto::CryptoAlgorithm::Hash(crypto::HashAlgorithm::Sha384),
+      "crypto provider must support SHA-384",
+    ),
+    (
+      crypto::CryptoAlgorithm::Hmac(crypto::HmacAlgorithm::Sha384),
+      "crypto provider must support HMAC-SHA-384",
+    ),
+    (
+      crypto::CryptoAlgorithm::Signature(crypto::SignatureScheme::MlDsa87),
+      "crypto provider must support FIPS 204 ML-DSA-87 (use crypto-aws-lc-rs or crypto-aws-lc-fips)",
+    ),
+  ];
+  for (alg, msg) in required_algs {
+    if !crypto.supports(alg) {
+      return Err(Error::Cnsa20PolicyViolation(msg));
+    }
+  }
+  if setting_engine.dtls.cipher_suites.is_empty()
+    || setting_engine
+      .dtls
+      .cipher_suites
+      .iter()
+      .any(|s| *s != dtls::cipher_suite::CipherSuiteId::Tls_Aes_256_Gcm_Sha384)
+  {
+    return Err(Error::Cnsa20PolicyViolation(
+      "CNSA 2.0 permits only TLS_AES_256_GCM_SHA384",
+    ));
+  }
+  if setting_engine.srtp.protection_profiles.iter().any(|p| {
+        *p != dtls::extension::extension_use_srtp::SrtpProtectionProfile::Srtp_Aead_Aes_256_Gcm
+    }) {
+        return Err(Error::Cnsa20PolicyViolation(
+            "CNSA 2.0 permits only SRTP_AEAD_AES_256_GCM",
+        ));
+    }
+  let allowed_dtls_schemes = policy.allowed_signature_schemes();
+  if setting_engine.dtls.signature_schemes.is_empty()
+    || setting_engine
+      .dtls
+      .signature_schemes
+      .iter()
+      .any(|s| !allowed_dtls_schemes.contains(s))
+  {
+    return Err(Error::Cnsa20PolicyViolation(
+      "CNSA 2.0 signature schemes must be ML-DSA-87 (and optionally ECDSA-P384-SHA384 when require_pqc_auth is false)",
+    ));
+  }
+  let allowed_crypto_schemes: Vec<crypto::SignatureScheme> =
+    if policy.require_pqc_auth {
+      vec![crypto::SignatureScheme::MlDsa87]
+    } else {
+      vec![
+        crypto::SignatureScheme::MlDsa87,
+        crypto::SignatureScheme::EcdsaP384Sha384,
+      ]
+    };
+  for cert in certificates {
+    let ok = allowed_crypto_schemes
+      .iter()
+      .any(|s| cert.dtls_certificate.private_key.signing_key.supports(*s));
+    if !ok {
+      return Err(Error::Cnsa20PolicyViolation(
+        "local certificate key is not permitted by the active CNSA 2.0 policy",
+      ));
+    }
+  }
+  Ok(())
+}
+
 /// A DTLS transport with the connection's settings and certificates.
 pub(super) fn new_dtls_transport(
   setting_engine: &SettingEngine,
-  certificates: Vec<crate::peer_connection::certificate::RTCCertificate>,
+  mut certificates: Vec<crate::peer_connection::certificate::RTCCertificate>,
   dtls_transport_id: RTCTransportId,
   ice_transport_id: RTCTransportId,
   crypto_provider: std::sync::Arc<dyn crypto::RTCCryptoProvider>,
@@ -316,35 +398,65 @@ pub(super) fn new_dtls_transport(
     >,
   >,
 ) -> Result<DtlsTransport> {
+  let mut srtp_protection_profiles =
+    setting_engine.srtp.protection_profiles.clone();
+  if let Some(policy) = setting_engine.dtls.cnsa_2_0 {
+    if srtp_protection_profiles.is_empty() {
+      srtp_protection_profiles = vec![
+                dtls::extension::extension_use_srtp::SrtpProtectionProfile::Srtp_Aead_Aes_256_Gcm,
+            ];
+    }
+    validate_cnsa_2_0_settings(
+      setting_engine,
+      policy,
+      crypto_provider.crypto(),
+      &certificates,
+    )?;
+    if certificates.is_empty() {
+      let now = shared::time::wall_clock_now();
+      let cert = crate::peer_connection::certificate::RTCCertificate::generate_certificate(
+                crypto_provider.crypto(),
+                crypto::SignatureScheme::MlDsa87,
+                None,
+                now,
+            )?;
+      certificates = vec![cert];
+    }
+  }
   let mut dtls_transport = DtlsTransport::new(RTCDtlsTransportConfig {
     id: dtls_transport_id,
     ice_transport_id,
     certificates,
-    answering_dtls_role: setting_engine.answering_dtls_role,
-    srtp_protection_profiles: setting_engine.srtp_protection_profiles.clone(),
-    use_srtp_always: !setting_engine.dtls_use_srtp_only_with_media,
-    dtls_cipher_suites: setting_engine.dtls_cipher_suites.clone(),
+    answering_dtls_role: setting_engine.dtls.answering_role,
+    srtp_protection_profiles,
+    use_srtp_always: !setting_engine.dtls.use_srtp_only_with_media,
+    dtls_cipher_suites: setting_engine.dtls.cipher_suites.clone(),
     allow_insecure_verification_algorithm: setting_engine
+      .dtls
       .allow_insecure_verification_algorithm,
     disable_certificate_fingerprint_verification: setting_engine
+      .dtls
       .disable_certificate_fingerprint_verification,
-    replay_protection: setting_engine.replay_protection,
+    replay_protection: setting_engine.replay_protection(),
     crypto_provider,
   })?;
-  dtls_transport.set_srtp_key_lifetime(setting_engine.srtp_key_lifetime);
-  dtls_transport.flight_interval_rule = setting_engine.dtls_flight_interval;
-  dtls_transport.cookie_exchange = setting_engine.dtls_cookie_exchange;
+  dtls_transport.set_srtp_key_lifetime(setting_engine.srtp.key_lifetime);
+  dtls_transport.flight_interval_rule = setting_engine.dtls.flight_interval;
+  dtls_transport.cookie_exchange = setting_engine.dtls.cookie_exchange;
   dtls_transport.prefer_post_quantum_1024 =
-    setting_engine.prefer_post_quantum_1024;
+    setting_engine.dtls.prefer_post_quantum_1024;
   dtls_transport.require_post_quantum_key_exchange =
-    setting_engine.require_post_quantum_key_exchange;
+    setting_engine.dtls.require_post_quantum_key_exchange;
+  dtls_transport.cnsa_2_0 = setting_engine.dtls.cnsa_2_0;
   dtls_transport
-    .set_connection_id_length(setting_engine.dtls_connection_id_length);
-  dtls_transport.alpn = !setting_engine.dtls_alpn_off;
+    .set_signature_schemes(setting_engine.dtls.signature_schemes.clone());
+  dtls_transport
+    .set_connection_id_length(setting_engine.dtls.connection_id_length);
+  dtls_transport.alpn = !setting_engine.dtls.alpn_off;
   dtls_transport.srtp_server_preference =
-    !setting_engine.dtls_srtp_client_preference;
+    !setting_engine.srtp.dtls_srtp_client_preference;
   dtls_transport.set_resumption(resumption);
-  if setting_engine.deterministic_ecdsa {
+  if setting_engine.dtls.deterministic_ecdsa {
     dtls_transport.sign_ecdsa_deterministically()?;
   }
   Ok(dtls_transport)
@@ -378,17 +490,19 @@ impl RTCPeerConnection {
     {
       return Err(Error::InvalidAccessError);
     }
-    let streams_settings = setting_engine.streams;
-    let prefer_post_quantum_1024 = setting_engine.prefer_post_quantum_1024;
-    let require_post_quantum = setting_engine.require_post_quantum_key_exchange;
+    let streams_settings = setting_engine.stream_settings();
+    let prefer_post_quantum_1024 = setting_engine.dtls.prefer_post_quantum_1024;
+    let require_post_quantum =
+      setting_engine.dtls.require_post_quantum_key_exchange;
+    let cnsa_2_0 = setting_engine.dtls.cnsa_2_0.is_some();
 
     // Each media section negotiates its own codecs unless the application asked for one
     // codec set (RFC 9429 section 5.10 answers every m= section from its own formats).
     media_engine.set_multi_codec_negotiation(
-      !setting_engine.disable_media_engine_multiple_codecs,
+      !setting_engine.media.disable_media_engine_multiple_codecs,
     );
     media_engine.own_payload_types_in_answers =
-      setting_engine.own_payload_types_in_answers;
+      setting_engine.sdp.own_payload_types_in_answers;
 
     // The one place in `rtci` that resolves a default crypto provider. The application
     // either supplies one through `SettingEngineBuilder::with_crypto_provider` — which is also how
@@ -397,13 +511,11 @@ impl RTCPeerConnection {
     // ICE, DTLS, SRTP, STUN, certificates — receives it explicitly, so no library code
     // reaches for a default behind the caller's back.
     let crypto_provider = match setting_engine.crypto_provider.clone() {
-            Some(crypto_provider) => crypto_provider,
-            None => crypto::default_provider().map_err(|error| {
-                Error::Crypto(format!(
-                    "peer connection requires a crypto provider: {error}; configure one with SettingEngineBuilder::with_crypto_provider"
-                ))
-            })?,
-        };
+      Some(crypto_provider) => crypto_provider,
+      None => {
+        crypto::default_provider().map_err(Error::MissingCryptoProvider)?
+      }
+    };
     // The `o=` line of every description this peer connection generates (RFC 9429 section
     // 5.2.1): its version the time the peer connection is built, on the wall clock the
     // application gave or the system's, read here once.
@@ -418,9 +530,10 @@ impl RTCPeerConnection {
     let streams = super::streams::EngineStreams::new(
       streams_settings,
       &agent_config.urls,
-      &setting_engine.turn_tls,
+      &setting_engine.turn.tls,
       prefer_post_quantum_1024,
       require_post_quantum,
+      cnsa_2_0,
     );
 
     // One random nonce per peer connection, combined with a per-transport discriminator to
@@ -444,10 +557,10 @@ impl RTCPeerConnection {
       ice_transport_id,
     )?;
     ice_transport.agent.set_failed_without_end_of_candidates(
-      setting_engine.ice_failed_without_end_of_candidates,
+      setting_engine.ice.failed_without_end_of_candidates,
     );
     ice_transport.agent.set_lite_keeps_unselected_candidates(
-      setting_engine.ice_lite_keeps_unselected_candidates,
+      setting_engine.ice.lite_keeps_unselected_candidates,
     );
 
     // Create the DTLS transport
@@ -457,7 +570,7 @@ impl RTCPeerConnection {
     let certificates = configuration.certificates.clone();
     // RFC 5764 section 3: one DTLS session for the connection's transports, never shared
     // with another connection.
-    let resumption = if !setting_engine.dtls_session_resumption {
+    let resumption = if !setting_engine.dtls.session_resumption {
       None
     } else {
       Some(std::sync::Arc::new(
@@ -480,31 +593,32 @@ impl RTCPeerConnection {
     // (sections 6.1 and 6.6), the zero checksum over DTLS (RFC 9653) and State Cookies
     // with a MAC (RFC 9260 section 5.1.3).
     let sctp_transport = SctpTransport::new(
-            setting_engine.sctp_max_message_size,
-            setting_engine.sctp_max_receive_buffer_size,
-            setting_engine.sctp_mtu,
+            setting_engine.sctp.max_message_size,
+            setting_engine.sctp.max_receive_buffer_size,
+            setting_engine.sctp.mtu,
             sctp_transport_id,
             dtls_transport_id,
         )
-        .with_weighted_fair_queueing(setting_engine.sctp_weighted_fair_queueing.unwrap_or(true))
-        .with_message_interleaving(setting_engine.sctp_message_interleaving.unwrap_or(true))
-        .with_zero_checksum(setting_engine.sctp_zero_checksum.unwrap_or(true))
-        .with_max_streams(setting_engine.sctp_max_streams)
-        .with_inbound_reassembly_limit(setting_engine.sctp_inbound_reassembly_limit)
-        .with_rto(setting_engine.sctp_rto)
-        .with_max_retransmissions(setting_engine.sctp_max_retransmissions)
-        .with_handshake_timers_back_off_rto(setting_engine.sctp_handshake_timers_back_off_rto)
-        .with_zero_window_renege(setting_engine.sctp_zero_window_renege)
-        .with_path_mtu_discovery(setting_engine.sctp_path_mtu_discovery.unwrap_or(Some(
+        .with_weighted_fair_queueing(setting_engine.sctp.weighted_fair_queueing.unwrap_or(true))
+        .with_message_interleaving(setting_engine.sctp.message_interleaving.unwrap_or(true))
+        .with_zero_checksum(setting_engine.sctp.zero_checksum.unwrap_or(true))
+        .with_max_streams(setting_engine.sctp.max_streams)
+        .with_inbound_reassembly_limit(setting_engine.sctp.inbound_reassembly_limit)
+        .with_rto(setting_engine.sctp.rto)
+        .with_max_retransmissions(setting_engine.sctp.max_retransmissions)
+        .with_handshake_timers_back_off_rto(setting_engine.sctp.handshake_timers_back_off_rto)
+        .with_zero_window_renege(setting_engine.sctp.zero_window_renege)
+        .with_path_mtu_discovery(setting_engine.sctp.path_mtu_discovery.unwrap_or(Some(
             crate::peer_connection::transport::sctp::SctpPath::DEFAULT_MAX_IP_PACKET,
         )))
         .with_message_size_limit_without_interleaving(
             setting_engine
-                .sctp_message_size_limit_without_interleaving
+                .sctp
+                .message_size_limit_without_interleaving
                 .unwrap_or(true),
         )
         .with_cookie_provider(crypto_provider)
-        .with_max_buffer_size(setting_engine.data_channel_max_buffer_size);
+        .with_max_buffer_size(setting_engine.sctp.data_channel_max_buffer_size);
 
     let always_negotiate = configuration.always_negotiate_data_channels;
     // Create Pipeline Context
@@ -517,7 +631,7 @@ impl RTCPeerConnection {
     // implicitly. The provider is chosen once above and threaded from here.
     let pipeline_context = PipelineContext {
       demuxer_handler_context: DemuxerHandlerContext {
-        mdns_legacy_unicast: setting_engine.multicast_dns.mode
+        mdns_legacy_unicast: setting_engine.mdns.mode
           == ice::mdns::MulticastDnsMode::QueryAndGather,
         ..Default::default()
       },
@@ -527,7 +641,7 @@ impl RTCPeerConnection {
         SrtpHandlerContext {
           rtp_header_encryption_policy: configuration
             .rtp_header_encryption_policy,
-          strict_rtcp_validity: setting_engine.strict_rtcp_validity,
+          strict_rtcp_validity: setting_engine.media.strict_rtcp_validity,
           ..Default::default()
         },
       ),
@@ -535,12 +649,12 @@ impl RTCPeerConnection {
       datachannel_handler_context: DataChannelHandlerContext::new(now),
       interceptor_handler_context: InterceptorHandlerContext::default()
         .with_source_departure_ending_tracks(
-          setting_engine.source_departure_ends_track,
+          setting_engine.media.source_departure_ends_track,
         )
-        .with_rtp_timeout_muting(setting_engine.rtp_timeout_mutes_track)
+        .with_rtp_timeout_muting(setting_engine.media.rtp_timeout_mutes_track)
         .with_wall_clock(setting_engine.wall_clock)
         .with_sdes_header_extensions_on_every_packet(
-          setting_engine.sdes_header_extensions_on_every_packet,
+          setting_engine.media.sdes_header_extensions_on_every_packet,
         ),
       endpoint_handler_context: EndpointHandlerContext::default(),
       media_read_outs: VecDeque::new(),
@@ -550,11 +664,11 @@ impl RTCPeerConnection {
       // The salt of the report ids, drawn per connection so an application cannot
       // predict them (webrtc 8.4).
       stats: RTCStatsAccumulator::for_connection(
-        setting_engine.ecn,
-        setting_engine.ecn_initiation,
+        setting_engine.congestion.ecn,
+        setting_engine.congestion.ecn_initiation,
         shared::random::random(),
       )
-      .with_ecn_marking(setting_engine.ecn_marking),
+      .with_ecn_marking(setting_engine.congestion.ecn_marking),
       announced_ice_connection_state: RTCIceConnectionState::New,
       now,
       fragmentable_datagrams: VecDeque::new(),
@@ -577,7 +691,9 @@ impl RTCPeerConnection {
     // knowledge of received CE markings" (every initiation method here reads the first
     // ECT packets back). Both go with every audio and video format; an answer keeps what
     // the offer had of them, and `ack ccfb` replaces `nack ecn` (RFC 8888 section 7).
-    if setting_engine.ecn && !setting_engine.ecn_without_signalling {
+    if setting_engine.congestion.ecn
+      && !setting_engine.congestion.ecn_without_signalling
+    {
       for kind in [RtpCodecKind::Audio, RtpCodecKind::Video] {
         media_engine.register_feedback(
                     crate::rtp_transceiver::rtp_sender::RTCPFeedback {
@@ -650,7 +766,9 @@ impl RTCPeerConnection {
   /// that section's SHOULD says, which leaves the default.
   pub(super) fn effective_bundle_policy(&self) -> RTCBundlePolicy {
     match self.configuration.bundle_policy {
-      RTCBundlePolicy::MaxBundle if !self.setting_engine.max_bundle_ignored => {
+      RTCBundlePolicy::MaxBundle
+        if !self.setting_engine.sdp.max_bundle_ignored =>
+      {
         RTCBundlePolicy::MustBundle
       }
       RTCBundlePolicy::MaxBundle => RTCBundlePolicy::Unspecified,
@@ -737,7 +855,7 @@ impl RTCPeerConnection {
     }
     if !self
       .setting_engine
-      .candidates
+      .ice
       .discard_local_candidates_during_ice_restart
       && !self.restart_needs_new_local_addresses_of(id, false)
     {
@@ -775,7 +893,7 @@ impl RTCPeerConnection {
         .lite_candidate_update
         .as_ref()
         .map(|(local, _)| (local.address().to_owned(), local.port()))
-    } else if self.setting_engine.candidates.ice_lite {
+    } else if self.setting_engine.ice.lite {
       self
         .remote_description()
         .and_then(|r| r.parsed_cow())
@@ -788,7 +906,7 @@ impl RTCPeerConnection {
     // `with_nominated_candidates_only`: the RFC 8839 section 4.4.1.2.2 form of a later
     // offer, the selected pair's local candidate alone.
     let only = only.or_else(|| {
-      (offer && self.setting_engine.nominated_candidates_only)
+      (offer && self.setting_engine.ice.nominated_candidates_only)
         // RFC 8839's selected pair: the nominated one (not the pair data goes on
         // before the nomination, `Agent::get_selected_candidate_pair`).
         .then(|| self.ice_transport().agent.get_nominated_candidate_pair())
@@ -828,6 +946,7 @@ impl RTCPeerConnection {
     if !offer
       && self
         .setting_engine
+        .sdp
         .answer_destination_from_remote_candidates
       && let Some((address, port)) = self
         .remote_description()
@@ -905,7 +1024,7 @@ impl RTCPeerConnection {
   /// (`selected_pair_in_sdp`).
   pub(crate) fn needs_alignment_offer(&self) -> bool {
     let ice = self.ice_transport();
-    if self.setting_engine.candidates.ice_lite
+    if self.setting_engine.ice.lite
       || ice.role() != RTCIceRole::Controlling
       || ice.has_pending_restart()
     {
@@ -961,13 +1080,20 @@ impl RTCPeerConnection {
     if dtls_transport.certificates.is_empty() {
       return Err(Error::ErrNonCertificate);
     }
+    let crypto = dtls_transport.crypto_provider.crypto();
+    let cnsa_2_0 = dtls_transport.cnsa_2_0.is_some();
     let mut fingerprints = vec![];
     for cert in &dtls_transport.certificates {
-      for fingerprint in
-        cert.get_fingerprints(dtls_transport.crypto_provider.crypto())?
-      {
-        if !fingerprints.contains(&fingerprint) {
-          fingerprints.push(fingerprint);
+      if cnsa_2_0 {
+        let fp = cert.fingerprint(crypto, crypto::HashAlgorithm::Sha384)?;
+        if !fingerprints.contains(&fp) {
+          fingerprints.push(fp);
+        }
+      } else {
+        for fingerprint in cert.get_fingerprints(crypto)? {
+          if !fingerprints.contains(&fingerprint) {
+            fingerprints.push(fingerprint);
+          }
         }
       }
     }
@@ -1058,8 +1184,9 @@ impl RTCPeerConnection {
     let params = PopulateSdpParams {
       media_description_fingerprint: !self
         .setting_engine
-        .sdp_session_level_fingerprints,
-      is_ice_lite: self.setting_engine.candidates.ice_lite,
+        .sdp
+        .session_level_fingerprints,
+      is_ice_lite: self.setting_engine.ice.lite,
       is_extmap_allow_mixed: true,
       connection_role: DEFAULT_DTLS_ROLE_OFFER.to_connection_role(),
       ice_gathering_state: self.ice_transport().ice_gathering_state,
@@ -1069,37 +1196,44 @@ impl RTCPeerConnection {
         != RTCRtcpMuxPolicy::Negotiate,
       rtcp_mux_only_renegotiated: self
         .setting_engine
+        .sdp
         .rtcp_mux_only_in_subsequent_offers,
       bundle_policy: self.effective_bundle_policy(),
       initial_offer: true,
       bundle_attributes_in_tagged_section_only: self
         .setting_engine
+        .sdp
         .bundle_attributes_tagged_only,
       bundle_only_browser_form: self
         .setting_engine
+        .sdp
         .bundle_only_sections_in_browser_form,
       answer_offered_formats_only: false,
       sctp_max_message_size: self
         .setting_engine
-        .sctp_max_message_size
+        .sctp
+        .max_message_size
         .as_usize(),
       sctp_port: self.sctp_transport().offer_port(),
       sctp_over_tcp: self.offers_sctp_over_tcp(&candidates),
       ignore_rid_pause_for_recv: false,
-      rid_pause_marks: self.setting_engine.rid_pause_marks,
-      video_receive_limits: self.setting_engine.video_receive_limits,
+      rid_pause_marks: self.setting_engine.sdp.rid_pause_marks,
+      video_receive_limits: self.setting_engine.sdp.video_receive_limits,
       codec_video_receive_limits: self
         .setting_engine
+        .sdp
         .codec_video_receive_limits
         .clone(),
-      w3c_simulcast_answer: self.setting_engine.w3c_simulcast_answer,
-      msid_appdata: !self.setting_engine.msid_appdata_omitted,
+      w3c_simulcast_answer: self.setting_engine.sdp.w3c_simulcast_answer,
+      msid_appdata: !self.setting_engine.sdp.msid_appdata_omitted,
       write_ssrc_attributes_for_simulcast: self
         .setting_engine
+        .sdp
         .write_ssrc_attributes_for_simulcast,
       ice_pacing: self.stated_ice_pacing(),
       ice_options_in_media_sections: self
         .setting_engine
+        .sdp
         .ice_options_in_media_sections,
       ice_options: vec!["trickle", "ice2"],
       ls_groups: vec![],
@@ -1323,7 +1457,10 @@ impl RTCPeerConnection {
             // the answer rejects it (RFC 9429 section 5.3.1), unless it is the
             // offerer's BUNDLE tag, which keeps the W3C form.
             let rejected_by_answer = !include_unmatched
-              && self.setting_engine.stopping_transceiver_rejected_in_answer
+              && self
+                .setting_engine
+                .sdp
+                .stopping_transceiver_rejected_in_answer
               && remote_parsed.as_ref().is_some_and(|parsed| {
                 bundle_groups(parsed)
                   .iter()
@@ -1609,8 +1746,9 @@ impl RTCPeerConnection {
     let params = PopulateSdpParams {
       media_description_fingerprint: !self
         .setting_engine
-        .sdp_session_level_fingerprints,
-      is_ice_lite: self.setting_engine.candidates.ice_lite,
+        .sdp
+        .session_level_fingerprints,
+      is_ice_lite: self.setting_engine.ice.lite,
       is_extmap_allow_mixed,
       connection_role,
       ice_gathering_state: self.ice_transport().ice_gathering_state,
@@ -1618,16 +1756,19 @@ impl RTCPeerConnection {
       initial_offer: false,
       bundle_attributes_in_tagged_section_only: self
         .setting_engine
+        .sdp
         .bundle_attributes_tagged_only,
       // Only an initial offer has bundle-only sections (RFC 9429 section 5.2.2).
       bundle_only_browser_form: false,
       answer_offered_formats_only: self
         .setting_engine
+        .sdp
         .answer_offered_formats_only,
       rtcp_mux_only: self.configuration.rtcp_mux_policy
         != RTCRtcpMuxPolicy::Negotiate,
       rtcp_mux_only_renegotiated: self
         .setting_engine
+        .sdp
         .rtcp_mux_only_in_subsequent_offers,
       offered_tag_rtcp_mux_only: !include_unmatched
         && remote_parsed
@@ -1636,31 +1777,35 @@ impl RTCPeerConnection {
       bundle: match_bundle_group,
       sctp_max_message_size: self
         .setting_engine
-        .sctp_max_message_size
+        .sctp
+        .max_message_size
         .as_usize(),
       sctp_port,
       sctp_over_tcp,
       ignore_rid_pause_for_recv,
-      rid_pause_marks: self.setting_engine.rid_pause_marks,
-      video_receive_limits: self.setting_engine.video_receive_limits,
+      rid_pause_marks: self.setting_engine.sdp.rid_pause_marks,
+      video_receive_limits: self.setting_engine.sdp.video_receive_limits,
       codec_video_receive_limits: self
         .setting_engine
+        .sdp
         .codec_video_receive_limits
         .clone(),
-      w3c_simulcast_answer: self.setting_engine.w3c_simulcast_answer,
-      msid_appdata: !self.setting_engine.msid_appdata_omitted,
+      w3c_simulcast_answer: self.setting_engine.sdp.w3c_simulcast_answer,
+      msid_appdata: !self.setting_engine.sdp.msid_appdata_omitted,
       write_ssrc_attributes_for_simulcast: self
         .setting_engine
+        .sdp
         .write_ssrc_attributes_for_simulcast,
       ice_pacing: self.stated_ice_pacing(),
       ice_options_in_media_sections: self
         .setting_engine
+        .sdp
         .ice_options_in_media_sections,
       ice_options: if include_unmatched {
         vec!["trickle", "ice2"]
       } else {
         answer_ice_options(
-          self.setting_engine.answer_ice_options,
+          self.setting_engine.sdp.answer_ice_options,
           &remote_parsed
             .as_deref()
             .map(remote_ice_options)
@@ -2717,7 +2862,7 @@ impl RTCPeerConnection {
     // RFC 9429 section 5.2.2 (`with_rejected_rids_kept_in_offers`): the streams a remote
     // answer rejects stay in this endpoint's later offers.
     let keep_rejected =
-      !answer_is_local && self.setting_engine.rejected_rids_kept_in_offers;
+      !answer_is_local && self.setting_engine.sdp.rejected_rids_kept_in_offers;
     let transceiver_by_mid =
       RTCPeerConnection::transceiver_index_by_mid(&self.rtp_transceivers);
     for (offered, answered) in offer
@@ -3382,7 +3527,7 @@ impl RTCPeerConnection {
         // A simulcast stream an earlier answer rejected and this one accepts again
         // (`with_rejected_rids_kept_in_offers`) is sent from now on: its outbound
         // statistics start (the streams that have them keep theirs).
-        if self.setting_engine.rejected_rids_kept_in_offers {
+        if self.setting_engine.sdp.rejected_rids_kept_in_offers {
           for (encoding_index, coding) in
             sender.track().codings().iter().enumerate()
           {
@@ -3499,15 +3644,15 @@ impl RTCPeerConnection {
   /// The Ta a description states in `a=ice-pacing` (RFC 8839 sections 4.3.1, 4.3.2: a full
   /// implementation "SHOULD include an 'ice-pacing' attribute" in offers and answers, a lite
   /// one "MUST NOT"): the proposed one, else the default 50 ms (RFC 8445 section 14.2),
-  /// unless `SettingEngineBuilder::with_default_ice_pacing_stated(false)` leaves the default
+  /// unless `SdpSettings::with_default_ice_pacing_stated(false)` leaves the default
   /// unstated.
   pub(super) fn stated_ice_pacing(&self) -> Option<std::time::Duration> {
-    if self.setting_engine.candidates.ice_lite {
+    if self.setting_engine.ice.lite {
       return None;
     }
     match self.ice_transport().agent.proposed_pacing() {
       Some(ta) => Some(ta),
-      None if self.setting_engine.default_ice_pacing_omitted => None,
+      None if self.setting_engine.sdp.default_ice_pacing_omitted => None,
       None => Some(std::time::Duration::from_millis(50)),
     }
   }
@@ -3515,8 +3660,9 @@ impl RTCPeerConnection {
   /// The initiation an offer or answer states in `a=ecn-capable-rtp` (RFC 6679 section 6.1):
   /// `None` when ECN is off, or used without signalling.
   pub(super) fn signalled_ecn(&self) -> Option<interceptor::EcnInitiation> {
-    (self.setting_engine.ecn && !self.setting_engine.ecn_without_signalling)
-      .then_some(self.setting_engine.ecn_initiation)
+    (self.setting_engine.congestion.ecn
+      && !self.setting_engine.congestion.ecn_without_signalling)
+      .then_some(self.setting_engine.congestion.ecn_initiation)
   }
 
   /// Whether the streams of the section `mid` may send ECT, and how they initiate it
@@ -3534,17 +3680,17 @@ impl RTCPeerConnection {
         .as_deref()
         .is_some_and(|c| c.direct_ecn)
         .then_some(ecn::NegotiatedEcn {
-          initiation: self.setting_engine.ecn_initiation,
+          initiation: self.setting_engine.congestion.ecn_initiation,
           preference: Some(interceptor::EctPreference::Ect1),
         });
     }
-    if !self.setting_engine.ecn {
+    if !self.setting_engine.congestion.ecn {
       return None;
     }
-    if self.setting_engine.ecn_without_signalling {
+    if self.setting_engine.congestion.ecn_without_signalling {
       // What browsers that send L4S do: ECT(1) on `ack ccfb` alone.
       return Some(ecn::NegotiatedEcn {
-        initiation: self.setting_engine.ecn_initiation,
+        initiation: self.setting_engine.congestion.ecn_initiation,
         preference: Some(interceptor::EctPreference::Ect1),
       });
     }
@@ -3590,7 +3736,7 @@ impl RTCPeerConnection {
       vec![]
     };
     let appdata_names_the_track =
-      self.setting_engine.msid_appdata_change_renews_track;
+      self.setting_engine.media.msid_appdata_change_renews_track;
     // RFC 5576 section 6.1: the CNAME each SSRC is declared with, against what its RTCP
     // SDES names (`handler/declared_cname.rs`).
     self
@@ -4570,8 +4716,8 @@ impl RTCPeerConnection {
         == self.pipeline_context.transports.default_id()
       {
         (
-          self.setting_engine.candidates.username_fragment.clone(),
-          self.setting_engine.candidates.password.clone(),
+          self.setting_engine.ice.username_fragment.clone(),
+          self.setting_engine.ice.password.clone(),
         )
       } else {
         self.restart_credentials_for_other_transport()
@@ -4589,7 +4735,7 @@ impl RTCPeerConnection {
   /// default transport has staged when the transports share theirs and it restarts too
   /// (`with_unique_transport_credentials` off), else new ones (empty: generated).
   fn restart_credentials_for_other_transport(&self) -> (String, String) {
-    if self.setting_engine.unique_transport_credentials {
+    if self.setting_engine.ice.unique_transport_credentials {
       return (String::new(), String::new());
     }
     let default =
@@ -4688,7 +4834,7 @@ impl RTCPeerConnection {
     let keep_local_candidates = !new_association
       && !self
         .setting_engine
-        .candidates
+        .ice
         .discard_local_candidates_during_ice_restart;
     let before = self
       .ice_transport_mut()
@@ -4719,7 +4865,7 @@ impl RTCPeerConnection {
     if new_association {
       self.reallocate_turn_links_of_active_transport();
     }
-    applied
+    Ok(applied?)
   }
 
   /// The answer to the local offer arrived: its ICE restart is kept.
@@ -4758,7 +4904,8 @@ impl RTCPeerConnection {
   ) -> bool {
     if self
       .setting_engine
-      .dtls_new_association_on_previous_addresses
+      .dtls
+      .new_association_on_previous_addresses
     {
       return false;
     }
@@ -4866,7 +5013,7 @@ impl RTCPeerConnection {
     let keep_local_candidates = !new_association
       && !self
         .setting_engine
-        .candidates
+        .ice
         .discard_local_candidates_during_ice_restart;
     self
       .ice_transport_mut()
@@ -5025,7 +5172,7 @@ impl RTCPeerConnection {
     // W3C 4.4.2: an administratively prohibited candidate behaves exactly as if it were
     // added, its statistics included, but the agent never checks connectivity to it.
     // So is one on an address the embedder's address policy refuses
-    // (`SettingEngineBuilder::with_ice_address_policy`): that is the user agent's choice
+    // (`IceSettings::with_address_policy`): that is the user agent's choice
     // "not to allow connection attempts to this address" of 4.4.2.
     let refused_by_policy =
       candidate.address().parse::<std::net::IpAddr>().is_ok()
@@ -5111,9 +5258,7 @@ impl RTCPeerConnection {
         .map(RTCIceCandidate::from)
         .collect();
       if added.is_empty() {
-        return Err(Error::Other(
-          "local candidate missing after registration".to_owned(),
-        ));
+        return Err(Error::LocalCandidateMissingAfterRegistration);
       }
       added
     } else {
@@ -6189,7 +6334,7 @@ mod rejected_mline_generate_matched_sdp_tests {
     .unwrap();
 
     let se = crate::peer_connection::configuration::setting_engine::SettingEngineBuilder::new()
-            .with_answering_dtls_role(RTCDtlsRole::Client)
+            .dtls(|s| s.with_answering_role(RTCDtlsRole::Client))
             .build();
 
     RTCPeerConnectionBuilder::new()

@@ -12,6 +12,7 @@ path = "src/lib.rs"
 [features]
 default = ["crypto-aws-lc-rs"]
 "crypto-aws-lc-rs" = ["crypto/crypto-aws-lc-rs", "rustls/aws-lc-rs", "rcgen/aws_lc_rs"]
+"crypto-aws-lc-fips" = ["crypto-aws-lc-rs", "crypto/crypto-aws-lc-fips", "rustls/fips", "rcgen/fips"]
 pem = []
 
 [dependencies]
@@ -26,6 +27,7 @@ rcgen = { version = "0.14.8", features = ["pem"], default-features = false }
 rkyv = { version = "0.8.17" }
 rustls = { version = "0.23.49", default-features = false, features = ["std"] }
 shared = { path = "../shared", package = "dodo_webrtc_shared", default-features = false, features = ["replay"] }
+thiserror = { version = "2.0.18" }
 webpki = { package = "rustls-webpki", version = "0.103.16", default-features = false, features = ["alloc"], optional = true }
 x509-parser = { version = "0.16.0" }
 zeroize = { version = "1.8.2", features = ["derive"] }

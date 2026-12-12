@@ -32,8 +32,6 @@ pub use rle::LossRLEReportBlock;
 pub use rle::RLEReportBlock;
 pub use rle::reported_sequence_numbers;
 pub use rrt::ReceiverReferenceTimeReportBlock;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
@@ -43,6 +41,8 @@ pub use unknown::UnknownReportBlock;
 pub use vm::VoIPMetricsReportBlock;
 
 use crate::Packet;
+use crate::error::Error;
+use crate::error::Result;
 use crate::header::HEADER_LENGTH;
 use crate::header::Header;
 use crate::header::PacketType;
@@ -166,6 +166,8 @@ impl MarshalSize for XRHeader {
 }
 
 impl Marshal for XRHeader {
+  type Error = crate::Error;
+
   /// marshal_to encodes the ExtendedReport in binary
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if buf.remaining_mut() < XR_HEADER_LENGTH {
@@ -181,6 +183,8 @@ impl Marshal for XRHeader {
 }
 
 impl Unmarshal for XRHeader {
+  type Error = crate::Error;
+
   /// Unmarshal decodes the ExtendedReport from binary
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where
@@ -282,6 +286,8 @@ impl MarshalSize for ExtendedReport {
 }
 
 impl Marshal for ExtendedReport {
+  type Error = crate::Error;
+
   /// marshal_to encodes the ExtendedReport in binary
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if buf.remaining_mut() < self.marshal_size() {
@@ -352,6 +358,8 @@ impl ExtendedReport {
 }
 
 impl Unmarshal for ExtendedReport {
+  type Error = crate::Error;
+
   /// Unmarshal decodes the ExtendedReport from binary
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where

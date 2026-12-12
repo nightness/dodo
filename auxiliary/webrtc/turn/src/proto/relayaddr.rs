@@ -2,8 +2,8 @@ use std::fmt;
 use std::net::IpAddr;
 use std::net::Ipv4Addr;
 
-use shared::error::Result;
 use stun::attributes::*;
+use stun::error::Result;
 use stun::message::*;
 use stun::xoraddr::*;
 

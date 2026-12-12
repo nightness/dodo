@@ -11,8 +11,6 @@ use crypto::StreamCipher;
 use crypto::constant_time_eq;
 use rtcp::header::HEADER_LENGTH;
 use rtcp::header::SSRC_LENGTH;
-use shared::error::Error;
-use shared::error::Result;
 
 use super::Cipher;
 use super::Epochs;
@@ -22,6 +20,8 @@ use super::RtpHeaderMeta;
 use super::crypto_error;
 use super::new_aes_cm;
 use crate::cryptex::CryptexLayout;
+use crate::error::Error;
+use crate::error::Result;
 use crate::header_extension::HeaderExtensionKeys;
 use crate::key_derivation::*;
 use crate::keying::KeyDerivationRate;
@@ -43,10 +43,10 @@ fn apply_keystream(
   data: &mut [u8],
 ) -> Result<()> {
   if data.len() > MAX_KEYSTREAM_LEN {
-    return Err(Error::Other(format!(
-      "{} octets to encrypt with one SRTP IV: AES-CM allows {MAX_KEYSTREAM_LEN}",
-      data.len()
-    )));
+    return Err(Error::KeystreamLengthExceeded {
+      actual: data.len(),
+      max: MAX_KEYSTREAM_LEN,
+    });
   }
   cipher.apply_keystream(counter, data).map_err(crypto_error)
 }
@@ -210,9 +210,7 @@ impl CipherAesCmHmacSha1 {
     provider: Option<Arc<dyn RTCCryptoProvider>>,
   ) -> Result<Self> {
     if !profile.is_aes_cm_or_null() {
-      return Err(Error::Other(String::from(
-        "no AES protection profile passed to CipherAesCmHmacSha1",
-      )));
+      return Err(Error::IncompatibleAesCmProfile);
     }
     let source =
       KeySource::new(profile.prf(), rate, master_key, master_salt, provider)?;

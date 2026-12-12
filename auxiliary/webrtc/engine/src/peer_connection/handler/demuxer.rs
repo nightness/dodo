@@ -4,8 +4,8 @@ use std::time::Instant;
 use log::debug;
 use log::error;
 use log::trace;
-use shared::error::Error;
 
+use crate::error::Error;
 use crate::peer_connection::event::TaggedRTCEventInternal;
 use crate::peer_connection::message::internal::DTLSMessage;
 use crate::peer_connection::message::internal::RTCMessageInternal;
@@ -285,10 +285,7 @@ impl<'a>
     self.ctx.write_outs.pop_front()
   }
 
-  fn handle_event(
-    &mut self,
-    evt: TaggedRTCEventInternal,
-  ) -> shared::error::Result<()> {
+  fn handle_event(&mut self, evt: TaggedRTCEventInternal) -> crate::Result<()> {
     crate::peer_connection::event::queue_event(&mut self.ctx.event_outs, evt);
     Ok(())
   }

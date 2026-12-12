@@ -56,12 +56,12 @@ use std::time::Duration;
 use std::time::Instant;
 
 use sansio::Protocol;
-use shared::error::Error;
 use shared::marshal::MarshalSize;
 
 use crate::Interceptor;
 use crate::Packet;
 use crate::TaggedPacket;
+use crate::error::Error;
 use crate::never_sent::NeverSent;
 use crate::stream_info::StreamInfo;
 use crate::twcc::flow_ssrcs;

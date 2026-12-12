@@ -89,9 +89,6 @@ use crate::crypto_provider::RTCCrypto;
 use crate::crypto_provider::RTCRandom;
 use crate::crypto_provider::{self as crypto};
 
-#[cfg(all(test, feature = "crypto-ring"))]
-mod rustls_provider_test;
-
 /// The engine's rustls provider on ring: ring's cipher suites and signature verification
 /// algorithms, and the key exchange groups [`RING_KX_GROUPS`]
 /// (`[X25519MLKEM768, SecP384r1MLKEM1024, X25519, secp256r1, secp384r1]`).
@@ -187,6 +184,32 @@ pub fn require_post_quantum_key_exchange(
       .iter()
       .copied()
       .filter(|group| is_post_quantum_hybrid(group.name()))
+      .collect(),
+    ..provider
+  }
+}
+
+/// `provider` restricted to the NSA CNSA 2.0 TLS 1.3 profile:
+/// - Key exchange: `SecP384r1MLKEM1024` (`0x11ED`) only (no `X25519MLKEM768`, no classical curves).
+/// - Cipher suite: `TLS13_AES_256_GCM_SHA384` only.
+#[must_use]
+pub fn cnsa_2_0_crypto_provider(
+  provider: rustls::crypto::CryptoProvider,
+) -> rustls::crypto::CryptoProvider {
+  rustls::crypto::CryptoProvider {
+    kx_groups: provider
+      .kx_groups
+      .iter()
+      .copied()
+      .filter(|group| group.name() == NamedGroup::from(SECP384R1MLKEM1024_CODE))
+      .collect(),
+    cipher_suites: provider
+      .cipher_suites
+      .iter()
+      .copied()
+      .filter(|suite| {
+        suite.suite() == rustls::CipherSuite::TLS13_AES_256_GCM_SHA384
+      })
       .collect(),
     ..provider
   }

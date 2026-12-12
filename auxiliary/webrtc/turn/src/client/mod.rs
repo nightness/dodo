@@ -76,12 +76,12 @@ fn same_transport_address(a: SocketAddr, b: SocketAddr) -> bool {
 use shared::TransportContext;
 use shared::TransportMessage;
 use shared::TransportProtocol;
-use shared::error::Error;
-use shared::error::Result;
 use shared::util::lookup_host;
 use stun::error_code::ErrorCodeAttribute;
 use stun::fingerprint::FINGERPRINT;
 
+use crate::error::Error;
+use crate::error::Result;
 #[cfg(test)]
 use crate::proto::PROTO_UDP;
 use crate::proto::channum::ChannelNumber;
@@ -195,7 +195,7 @@ impl Failure {
       Self::Timeout => Error::ErrTimeout,
       Self::IntegrityViolation => Error::ErrIntegrityMismatch,
       Self::UnknownAttributes(unknown) => {
-        Error::Other(Rejection::UnknownAttributes(unknown.clone()).to_string())
+        Error::UnknownAttributes(unknown.clone())
       }
     }
   }
@@ -751,11 +751,7 @@ impl Client {
     msg.decode()?;
 
     if msg.typ.class == CLASS_REQUEST {
-      return Err(Error::Other(format!(
-        "{:?} : {}",
-        Error::ErrUnexpectedStunrequestMessage,
-        msg
-      )));
+      return Err(Error::ErrUnexpectedStunrequestMessage(msg.to_string()));
     }
 
     if msg.typ.class == CLASS_INDICATION {
@@ -872,9 +868,15 @@ impl Client {
         if res.typ.class == CLASS_ERROR_RESPONSE {
           let mut code = ErrorCodeAttribute::default();
           let err = if code.get_from(&res).is_err() {
-            Error::Other(format!("{}", res.typ))
+            Error::BindingError {
+              message_type: res.typ,
+              error_code: None,
+            }
           } else {
-            Error::Other(format!("{} (error {})", res.typ, code))
+            Error::BindingError {
+              message_type: res.typ,
+              error_code: Some(code.code),
+            }
           };
           self.events.push_back(Event::BindingError(id, err));
         } else {
@@ -890,10 +892,10 @@ impl Client {
               // server can have seen this client at.
               self.events.push_back(Event::BindingError(
                 id,
-                Error::Other(format!(
-                  "XOR-MAPPED-ADDRESS {}:{} is no transport address",
-                  refl_addr.ip, refl_addr.port
-                )),
+                Error::UnusableMappedAddress {
+                  ip: refl_addr.ip,
+                  port: refl_addr.port,
+                },
               ));
             }
             Ok(_) => {
@@ -903,7 +905,7 @@ impl Client {
               ));
             }
             Err(err) => {
-              self.events.push_back(Event::BindingError(id, err));
+              self.events.push_back(Event::BindingError(id, err.into()));
             }
           }
         }
@@ -1803,22 +1805,13 @@ impl Client {
   ) -> Result<SocketAddr> {
     let current = self.turn_server_addr_or_err()?;
     if !self.relays.is_empty() {
-      return Err(Error::Other(
-        "the TURN server cannot change while the client holds an allocation"
-          .to_owned(),
-      ));
+      return Err(Error::CannotSwitchServerWithActiveAllocation);
     }
     let server = redirect.server_for(current.ip()).ok_or_else(|| {
-      Error::Other(format!(
-        "no usable alternate server in {:?} (RFC 8489 section 14.15)",
-        redirect.servers
-      ))
+      Error::NoUsableAlternateServer(redirect.servers.clone())
     })?;
     if !self.redirects.follow(server, now) {
-      return Err(Error::Other(format!(
-        "redirection loop: an Allocate was sent to {server} within the last five \
-                 minutes (RFC 8489 section 10)"
-      )));
+      return Err(Error::RedirectionLoop(server));
     }
     debug!("TURN server {current} redirects to {server}");
     self.turn_serv_addr = Some(server);

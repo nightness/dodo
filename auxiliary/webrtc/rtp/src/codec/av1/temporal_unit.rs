@@ -6,8 +6,6 @@
 
 use bytes::Bytes;
 use bytes::BytesMut;
-use shared::error::Error;
-use shared::error::Result;
 
 use crate::codec::av1::leb128::read_leb128;
 use crate::codec::av1::obu::OBU_TYPE_SEQUENCE_HEADER;
@@ -15,6 +13,8 @@ use crate::codec::av1::obu::OBU_TYPE_TEMPORAL_DELIMITER;
 use crate::codec::av1::obu::obu_has_extension;
 use crate::codec::av1::obu::obu_has_size;
 use crate::codec::av1::obu::obu_type;
+use crate::error::Error;
+use crate::error::Result;
 
 /// The OBUs of one spatial layer of a temporal unit, as they were in the unit.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -127,8 +127,8 @@ fn sequence_header_of(data: &Bytes) -> Result<Option<Bytes>> {
   )
 }
 
-fn fail<T>(what: &str) -> Result<T> {
-  Err(Error::Other(format!("AV1 temporal unit: {what}")))
+fn fail<T>(what: &'static str) -> Result<T> {
+  Err(Error::InvalidAv1TemporalUnit(what))
 }
 
 /// Where each OBU of `data` starts, with its header byte. An OBU without a size field runs to

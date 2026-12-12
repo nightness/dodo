@@ -1,10 +1,10 @@
 use crc::CRC_32_ISO_HDLC;
 use crc::Crc;
 use crc::Table;
-use shared::error::*;
 
 use crate::attributes::ATTR_FINGERPRINT;
 use crate::checks::*;
+use crate::error::*;
 use crate::message::*;
 
 /// FINGERPRINT attribute.

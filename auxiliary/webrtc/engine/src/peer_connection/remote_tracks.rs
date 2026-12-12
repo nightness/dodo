@@ -221,7 +221,7 @@ impl RTCPeerConnection {
     &self,
     parsed: Option<&SessionDescription>,
   ) -> Vec<RTCRtpTransceiverId> {
-    if !self.setting_engine.msid_appdata_change_renews_track {
+    if !self.setting_engine.media.msid_appdata_change_renews_track {
       return vec![];
     }
     let Some(parsed) = parsed else {
@@ -250,7 +250,7 @@ impl RTCPeerConnection {
   /// removal of every such line ends the track (`with_msid_removal_ends_track`); empty
   /// otherwise.
   pub(super) fn remote_sections_with_msid(&self) -> HashSet<String> {
-    if !self.setting_engine.msid_removal_ends_track {
+    if !self.setting_engine.media.msid_removal_ends_track {
       return HashSet::new();
     }
     self

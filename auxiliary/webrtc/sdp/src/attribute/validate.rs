@@ -1,14 +1,13 @@
 //! Checking a whole description: [`SessionDescription::validate`].
 
-use shared::error::Error;
-use shared::error::Result;
-
 use super::mux::AttributeLevel;
 use super::mux::{self};
 use super::*;
 use crate::description::common::Attribute;
 use crate::description::media::MediaDescription;
 use crate::description::session::*;
+use crate::error::Error;
+use crate::error::Result;
 use crate::extmap::ExtMap;
 use crate::grammar;
 

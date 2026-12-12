@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use crypto::RTCCrypto;
 use crypto::SecretVec;
-use shared::error::Result;
+use stun::Error as ChallengeError;
 use stun::attributes::ATTR_MESSAGE_INTEGRITY;
 use stun::attributes::ATTR_MESSAGE_INTEGRITY_SHA256;
 use stun::attributes::ATTR_NONCE;
@@ -21,7 +21,6 @@ use stun::error_code::CODE_UNAUTHORIZED;
 use stun::error_code::ErrorCode;
 use stun::error_code::ErrorCodeAttribute;
 use stun::integrity::long_term_key;
-use stun::long_term::ChallengeError;
 use stun::long_term::LongTermCredentials;
 use stun::long_term::LongTermResponse;
 use stun::message::CLASS_ERROR_RESPONSE;
@@ -36,6 +35,8 @@ use stun::textattrs::TextAttribute;
 use stun::validated::Rejection;
 use stun::validated::ValidatedMessage;
 use stun::validated::Validator;
+
+use crate::error::Result;
 
 /// What the application gave the client to authenticate with.
 pub(crate) struct Login {
@@ -110,8 +111,7 @@ impl Credential {
     new: Option<(&Message, &Message)>,
     crypto: &dyn RTCCrypto,
   ) -> std::result::Result<Self, ChallengeError> {
-    let unusable =
-      |err: shared::error::Error| ChallengeError::Unusable(err.to_string());
+    let unusable = |err: stun::Error| ChallengeError::Unusable(err.to_string());
 
     // What the new challenge says, less whatever follows an integrity attribute
     // (RFC 8489 §9).
@@ -222,7 +222,7 @@ impl Credential {
       None,
       crypto,
     )
-    .map_err(|err| shared::error::Error::Other(err.to_string()))
+    .map_err(crate::Error::from)
   }
 
   /// The authentication attributes of a request made with this credential; `None` before
@@ -286,6 +286,7 @@ impl Credential {
           unsigned
         }
       }
+      _ => return Ok(Checked::NeverReceived),
     };
     Ok(Checked::Valid(valid))
   }

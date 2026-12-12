@@ -24,6 +24,7 @@ use crate::rtp_transceiver::rtp_sender::RtpCodecKind;
 /// See [RTCMediaSourceStats](https://www.w3.org/TR/webrtc-stats/#mediasourcestats-dict*)
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct RTCMediaSourceStats {
   /// Base statistics fields (timestamp, type, id).
   #[serde(flatten)]

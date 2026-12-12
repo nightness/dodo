@@ -17,11 +17,9 @@
 //! # fn example() -> Result<(), Box<dyn std::error::Error>> {
 //! let mut pc = RTCPeerConnectionBuilder::new().build(Instant::now())?;
 //!
-//! let init = RTCDataChannelInit {
-//!     ordered: true,
-//!     max_retransmits: Some(3),
-//!     ..Default::default()
-//! };
+//! let init = RTCDataChannelInit::new()
+//!     .with_ordered(true)
+//!     .with_max_retransmits(3);
 //!
 //! // Create a data channel with label "my-channel"
 //! let dc = pc.create_data_channel("my-channel", Some(init))?;
@@ -51,7 +49,7 @@
 //!
 //! # fn example() -> Result<(), Box<dyn std::error::Error>> {
 //! let setting_engine = SettingEngineBuilder::new()
-//!     .with_sctp_message_size_limit_without_interleaving(false)
+//!     .sctp(|s| s.with_message_size_limit_without_interleaving(false))
 //!     .build();
 //! let pc = RTCPeerConnectionBuilder::new()
 //!     .with_setting_engine(setting_engine)
@@ -74,9 +72,9 @@ use std::time::Instant;
 
 use bytes::BytesMut;
 use sansio::Protocol;
-use shared::error::Error;
-use shared::error::Result;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::peer_connection::RTCPeerConnection;
 use crate::peer_connection::message::RTCMessage;
 use crate::peer_connection::message::TaggedRTCMessage;
@@ -419,7 +417,7 @@ impl RTCDataChannel<'_> {
   /// - [`Error::ErrDataChannelNotOpen`] if the channel is not "open" yet (W3C
   ///   InvalidStateError) — wait for the channel's open event before sending. An in-band
   ///   channel this side created opens once its DATA_CHANNEL_OPEN is sent, before the
-  ///   peer's DATA_CHANNEL_ACK (`SettingEngineBuilder::with_data_channel_send_before_ack`,
+  ///   peer's DATA_CHANNEL_ACK (`SctpSettings::with_data_channel_send_before_ack`,
   ///   on by default).
   /// - [`Error::ErrDataChannelClosed`] once the channel is gone.
   /// - [`Error::ErrOutboundPacketTooLarge`] if `data` is larger than the negotiated

@@ -4,9 +4,9 @@ use std::io::Write;
 
 use byteorder::ReadBytesExt;
 use byteorder::WriteBytesExt;
-use shared::error::Result;
 
 use super::content::*;
+use crate::error::Result;
 
 #[derive(Copy, Clone, PartialEq, Debug)]
 pub(crate) enum AlertLevel {

@@ -1,11 +1,11 @@
 use sctp::StreamId;
-use shared::error::Error;
-use shared::error::Result;
 
 use crate::data_channel::RTCDataChannelId;
 use crate::data_channel::closed::MAX_KEPT_CLOSED_DATA_CHANNELS;
 use crate::data_channel::closed::RTCClosedDataChannel;
 use crate::data_channel::internal::RTCDataChannelInternal;
+use crate::error::Error;
+use crate::error::Result;
 use crate::peer_connection::rtc_error::RTCError;
 use crate::peer_connection::transport::dtls::role::RTCDtlsRole;
 use crate::peer_connection::transport::sctp::SCTP_MAX_CHANNELS;

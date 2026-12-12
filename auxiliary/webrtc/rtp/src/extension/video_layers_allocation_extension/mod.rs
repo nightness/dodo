@@ -1,10 +1,11 @@
 use bytes::Buf;
 use bytes::BufMut;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
+
+use crate::error::Error;
+use crate::error::Result;
 
 /// The URI of the extension
 /// (<http://www.webrtc.org/experiments/rtp-hdrext/video-layers-allocation00>).
@@ -196,11 +197,13 @@ fn read_leb128<B: Buf>(buf: &mut B) -> Option<u64> {
   None
 }
 
-fn invalid<T>(what: &str) -> Result<T> {
-  Err(Error::Other(format!("video layers allocation: {what}")))
+fn invalid<T>(what: &'static str) -> Result<T> {
+  Err(Error::InvalidVideoLayersAllocation(what))
 }
 
 impl Unmarshal for VideoLayersAllocation {
+  type Error = crate::Error;
+
   /// # Errors
   ///
   /// An empty element, one that ends early, a bitrate above [`VLA_MAX_BITRATE_KBPS`] or a
@@ -334,6 +337,8 @@ impl MarshalSize for VideoLayersAllocation {
 }
 
 impl Marshal for VideoLayersAllocation {
+  type Error = crate::Error;
+
   /// # Errors
   ///
   /// An allocation that [`is_valid`](VideoLayersAllocation::is_valid) refuses, or a buffer too

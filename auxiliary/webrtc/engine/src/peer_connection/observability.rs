@@ -8,10 +8,10 @@ use ::interceptor::Packet;
 use bytes::Bytes;
 use shared::TransportContext;
 use shared::TransportProtocol;
-use shared::error::Result;
 use shared::marshal::Marshal;
 
 use super::RTCPeerConnection;
+use crate::error::Result;
 use crate::observability::RTCCaptureDirection;
 use crate::observability::RTCCapturedKind;
 use crate::observability::RTCCapturedPacket;
@@ -501,7 +501,7 @@ mod tests {
         SettingEngineBuilder::default().with_behaviour_profile(profile);
       #[cfg(not(feature = "ecdsa-rfc6979"))]
       {
-        builder = builder.with_deterministic_ecdsa(false);
+        builder = builder.dtls(|dtls| dtls.with_deterministic_ecdsa(false));
       }
       let pc = RTCPeerConnectionBuilder::new()
         .with_setting_engine(builder.build())

@@ -1,11 +1,10 @@
 use std::fmt;
 
-use shared::error::Error;
-
 use super::*;
 use crate::change_cipher_spec::ChangeCipherSpec;
 use crate::config::HandshakeConfig;
 use crate::content::*;
+use crate::error::Error;
 use crate::handshake::handshake_message_finished::*;
 use crate::handshake::*;
 use crate::prf::prf_verify_data_client;

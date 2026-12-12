@@ -15,9 +15,9 @@ use std::io::Read;
 use byteorder::LittleEndian;
 use byteorder::ReadBytesExt;
 use bytes::BytesMut;
-use shared::error::Error;
-use shared::error::Result;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::io::ResetFn;
 
 /// Page header flag: this page continues a packet from the previous page.

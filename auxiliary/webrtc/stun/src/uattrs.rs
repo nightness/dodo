@@ -1,8 +1,7 @@
 use std::fmt;
 
-use shared::error::*;
-
 use crate::attributes::*;
+use crate::error::*;
 use crate::message::*;
 
 /// UNKNOWN-ATTRIBUTES attribute.

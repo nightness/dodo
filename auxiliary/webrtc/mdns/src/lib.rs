@@ -203,12 +203,16 @@
 #![allow(dead_code)]
 
 pub(crate) mod config;
+/// Typed errors for mDNS operations.
+pub mod error;
 pub(crate) mod message;
 pub(crate) mod proto;
 pub(crate) mod socket;
 
 pub use config::MdnsConfig;
 pub use config::MdnsProbePolicy;
+pub use error::Error;
+pub use error::Result;
 pub use proto::MAX_CACHED_ADDRESSES;
 pub use proto::MAX_LOCAL_NAMES;
 pub use proto::MDNS_DEST_ADDR;

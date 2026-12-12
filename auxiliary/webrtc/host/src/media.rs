@@ -520,7 +520,7 @@ impl rtci::sansio::Protocol<TaggedPacket, TaggedPacket, ()> for FactorPacer {
   type Rout = TaggedPacket;
   type Wout = TaggedPacket;
   type Eout = ();
-  type Error = rtci::shared::error::Error;
+  type Error = rtci::interceptor::Error;
   type Time = Instant;
 
   fn handle_read(&mut self, mut msg: TaggedPacket) -> Result<(), Self::Error> {
@@ -839,11 +839,10 @@ pub fn capabilities(
   let index = pc
     .add_transceiver_from_kind(
       kind_enum,
-      Some(RTCRtpTransceiverInit {
-        direction: RTCRtpTransceiverDirection::Sendrecv,
-        streams: vec![],
-        send_encodings: vec![RTCRtpEncodingParameters::default()],
-      }),
+      Some(
+        RTCRtpTransceiverInit::sendrecv()
+          .with_send_encodings(vec![RTCRtpEncodingParameters::default()]),
+      ),
     )
     .map_err(crate::peer::rtc_err)?;
   let offer = pc.create_offer(None).map_err(crate::peer::rtc_err)?;
@@ -1878,11 +1877,9 @@ impl Core {
         ..Default::default()
       });
     }
-    let init = RTCRtpTransceiverInit {
-      direction: RTCRtpTransceiverDirection::Sendrecv,
-      streams: arg.streams.clone(),
-      send_encodings: encodings.clone(),
-    };
+    let init = RTCRtpTransceiverInit::sendrecv()
+      .with_streams(arg.streams.clone())
+      .with_send_encodings(encodings.clone());
     let index = match &arg.track {
       Some(track) => {
         let stream = msid_streams(arg.streams.clone()).remove(0);

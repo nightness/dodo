@@ -24,10 +24,10 @@ use shared::TaggedBytesMut;
 use shared::TransportContext;
 use shared::TransportMessage;
 use shared::TransportProtocol;
-use shared::error::*;
 
 use crate::agent::*;
 use crate::attributes::*;
+use crate::error::*;
 use crate::error_code::ErrorCodeAttribute;
 use crate::message::*;
 use crate::timer::DEFAULT_MAX_OUTSTANDING;
@@ -497,7 +497,9 @@ impl sansio::Protocol<TaggedBytesMut, TaggedMessage, ()> for Client {
         );
         return Ok(());
       }
-      Err(Rejection::Crypto(error)) => return Err(Error::Crypto(error)),
+      Err(Rejection::Crypto(error)) => {
+        return Err(Error::Crypto(crypto::CryptoError::Provider(error)));
+      }
     };
 
     // Karn's algorithm: only a request that was sent once gives a round-trip time.
@@ -570,11 +572,10 @@ impl sansio::Protocol<TaggedBytesMut, TaggedMessage, ()> for Client {
     if self.settings.max_outstanding != 0
       && self.transactions.len() >= self.settings.max_outstanding
     {
-      return Err(Error::Other(format!(
-        "{} transactions are outstanding to {}, the limit of RFC 8489 section 6.2",
-        self.transactions.len(),
-        self.remote
-      )));
+      return Err(Error::TooManyOutstandingTransactions {
+        count: self.transactions.len(),
+        remote: self.remote,
+      });
     }
 
     let mut ct = ClientTransaction {

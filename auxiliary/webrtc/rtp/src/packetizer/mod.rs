@@ -3,12 +3,12 @@ use std::time::Instant;
 
 use bytes::Bytes;
 use bytes::BytesMut;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::time::SystemInstant;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::extension::abs_send_time_extension::*;
 use crate::header::*;
 use crate::packet::*;
@@ -220,12 +220,9 @@ impl Packetizer for PacketizerImpl {
       .mtu
       .checked_sub(RTP_FIXED_HEADER_SIZE)
       .filter(|&payload_mtu| payload_mtu > 0)
-      .ok_or_else(|| {
-        Error::Other(format!(
-          "an RTP MTU of {} bytes leaves no room for a payload after the \
-                     {RTP_FIXED_HEADER_SIZE}-byte header",
-          self.mtu
-        ))
+      .ok_or(Error::MtuTooSmall {
+        mtu: self.mtu,
+        header_size: RTP_FIXED_HEADER_SIZE,
       })?;
     let payloads = self.payloader.payload(payload_mtu, payload)?;
     let payloads_len = payloads.len();

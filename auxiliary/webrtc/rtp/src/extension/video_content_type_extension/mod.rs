@@ -7,11 +7,12 @@
 //! - Bits 1..=7: optional experiment/simulcast metadata bits preserved verbatim.
 
 use bytes::BufMut;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
+
+use crate::error::Error;
+use crate::error::Result;
 
 /// Encoded size of [`VideoContentTypeExtension`] in bytes.
 pub const VIDEO_CONTENT_TYPE_EXTENSION_SIZE: usize = 1;
@@ -58,6 +59,8 @@ impl MarshalSize for VideoContentTypeExtension {
 }
 
 impl Marshal for VideoContentTypeExtension {
+  type Error = crate::Error;
+
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if buf.remaining_mut() < VIDEO_CONTENT_TYPE_EXTENSION_SIZE {
       return Err(Error::ErrBufferTooSmall);
@@ -68,6 +71,8 @@ impl Marshal for VideoContentTypeExtension {
 }
 
 impl Unmarshal for VideoContentTypeExtension {
+  type Error = crate::Error;
+
   fn unmarshal<B: bytes::Buf>(buf: &mut B) -> Result<Self> {
     if buf.remaining() < VIDEO_CONTENT_TYPE_EXTENSION_SIZE {
       return Err(Error::ErrBufferTooSmall);

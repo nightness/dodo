@@ -11,10 +11,10 @@
 use bytes::BufMut;
 use bytes::Bytes;
 use bytes::BytesMut;
-use shared::error::Error;
-use shared::error::Result;
 
 use super::red::RedEncoder;
+use crate::error::Error;
+use crate::error::Result;
 
 /// The default clock rate of `audio/tone` (RFC 4733 section 4.3.4).
 pub const TONE_DEFAULT_CLOCK_RATE: u32 = 8000;
@@ -52,7 +52,7 @@ impl Tone {
       || self.duration == 0
       || self.frequencies.iter().any(|f| *f > MAX_FREQUENCY)
     {
-      return Err(Error::Other(format!("not a valid tone: {self:?}")));
+      return Err(Error::InvalidTone);
     }
     let mut out = BytesMut::with_capacity(4 + 2 * self.frequencies.len());
     out.put_u16(
@@ -273,9 +273,10 @@ impl RedundantToneSender {
     control: ToneIntervalControl,
   ) -> Result<Self> {
     if tone_payload_type > 0x7F || red_payload_type > 0x7F {
-      return Err(Error::Other(format!(
-        "payload types {tone_payload_type} / {red_payload_type}: more than 127"
-      )));
+      return Err(Error::TonePayloadTypeOutOfRange {
+        tone: tone_payload_type,
+        red: red_payload_type,
+      });
     }
     Ok(RedundantToneSender {
       tone_payload_type,

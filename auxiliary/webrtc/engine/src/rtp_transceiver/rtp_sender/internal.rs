@@ -1,9 +1,9 @@
 use interceptor::Interceptor;
 use interceptor::StreamInfo;
-use shared::error::Error;
-use shared::error::Result;
 use shared::util::math_rand_alpha;
 
+use crate::error::Error;
+use crate::error::Result;
 use crate::media_stream::MediaStreamId;
 use crate::media_stream::track::MediaStreamTrack;
 use crate::peer_connection::configuration::interceptor_registry::create_stream_info;

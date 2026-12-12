@@ -11,7 +11,8 @@ use std::borrow::Cow;
 
 use precis_profiles::OpaqueString;
 use precis_profiles::precis_core::profile::PrecisFastInvocation;
-use shared::error::*;
+
+use crate::error::*;
 
 /// Applies the OpaqueString profile to `s`.
 ///
@@ -28,9 +29,7 @@ pub fn opaque_string(s: &str) -> Result<Cow<'_, str>> {
     return Ok(Cow::Borrowed(s));
   }
   // The string may be a password: the error says nothing about its content.
-  OpaqueString::enforce(s).map_err(|_| {
-    Error::Other("not an OpaqueString (RFC 8265 section 4.2)".to_owned())
-  })
+  OpaqueString::enforce(s).map_err(|_| Error::InvalidOpaqueString)
 }
 
 #[cfg(test)]

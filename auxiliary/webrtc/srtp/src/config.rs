@@ -1,6 +1,5 @@
-use shared::error::Error;
-use shared::error::Result;
-
+use crate::error::Error;
+use crate::error::Result;
 use crate::option::*;
 use crate::protection_profile::*;
 
@@ -94,10 +93,10 @@ impl Config {
   ) -> Result<()> {
     let expected = self.keying_material_len();
     if keying_material.len() != expected {
-      return Err(Error::Other(format!(
-        "invalid DTLS-SRTP keying material length: expected {expected}, got {}",
-        keying_material.len()
-      )));
+      return Err(Error::InvalidKeyingMaterialLength {
+        expected,
+        actual: keying_material.len(),
+      });
     }
 
     let key_len = self.profile.key_len();
@@ -171,13 +170,13 @@ mod tests {
           .set_session_keys_from_keying_material(&material(actual), true)
           .expect_err("a length other than the profile's is refused");
         match error {
-          Error::Other(message) => assert_eq!(
-            message,
-            format!(
-              "invalid DTLS-SRTP keying material length: expected {total}, got {actual}"
-            ),
-            "{profile:?}"
-          ),
+          Error::InvalidKeyingMaterialLength {
+            expected: got_expected,
+            actual: got_actual,
+          } => {
+            assert_eq!(got_expected, total, "{profile:?}");
+            assert_eq!(got_actual, actual, "{profile:?}");
+          }
           other => panic!("{profile:?}: {other:?}"),
         }
         // Nothing was installed.

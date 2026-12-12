@@ -1,6 +1,6 @@
 use bytes::Bytes;
-use shared::error::Result;
 
+use crate::error::Result;
 use crate::packetizer::MarkerRule;
 use crate::packetizer::Payloader;
 

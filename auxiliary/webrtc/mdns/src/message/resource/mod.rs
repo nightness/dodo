@@ -20,7 +20,6 @@ use mx::*;
 use ns::*;
 use opt::*;
 use ptr::*;
-use shared::error::*;
 use soa::*;
 use srv::*;
 use txt::*;
@@ -28,6 +27,7 @@ use txt::*;
 use super::name::*;
 use super::packer::*;
 use super::*;
+use crate::error::*;
 
 // EDNS(0) wire constants.
 

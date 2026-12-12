@@ -26,6 +26,7 @@ use super::RTCReceivedRtpStreamStats;
 /// See [RTCInboundRtpStreamStats](https://www.w3.org/TR/webrtc-stats/#inboundrtpstats-dict*)
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct RTCInboundRtpStreamStats {
   /// Base received RTP stream statistics.
   #[serde(flatten)]

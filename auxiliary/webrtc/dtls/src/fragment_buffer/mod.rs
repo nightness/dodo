@@ -5,9 +5,8 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 
-use shared::error::*;
-
 use crate::content::*;
+use crate::error::*;
 use crate::handshake::HandshakeType;
 use crate::handshake::handshake_header::*;
 use crate::record_layer::record_layer_header::*;

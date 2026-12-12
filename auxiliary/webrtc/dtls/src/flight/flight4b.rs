@@ -1,7 +1,5 @@
 use std::fmt;
 
-use shared::error::Error;
-
 use super::flight4::server_hello_extensions;
 use super::*;
 use crate::change_cipher_spec::ChangeCipherSpec;
@@ -9,6 +7,7 @@ use crate::cipher_suite::CipherSuiteId;
 use crate::compression_methods::default_compression_methods;
 use crate::config::HandshakeConfig;
 use crate::content::*;
+use crate::error::Error;
 use crate::handshake::handshake_message_finished::*;
 use crate::handshake::handshake_message_server_hello::*;
 use crate::handshake::*;

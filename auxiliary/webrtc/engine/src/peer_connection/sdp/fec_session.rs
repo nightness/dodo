@@ -11,12 +11,12 @@ use sdp::description::session::ATTR_KEY_MID;
 use sdp::description::session::ATTR_KEY_RTCPMUX;
 use sdp::description::session::SessionDescription;
 use sdp::util::ConnectionRole;
-use shared::error::Result;
 
 use super::add_candidates_to_media_descriptions;
 use super::get_mid_value;
 use super::is_rejected_media;
 use super::is_rtp_profile;
+use crate::error::Result;
 use crate::peer_connection::state::ice_gathering_state::RTCIceGatheringState;
 use crate::peer_connection::transport::dtls::fingerprint::RTCDtlsFingerprint;
 use crate::peer_connection::transport::ice::candidate::RTCIceCandidate;

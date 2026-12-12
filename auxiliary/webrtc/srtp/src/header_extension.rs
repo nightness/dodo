@@ -16,12 +16,12 @@ use std::ops::Range;
 use crypto::RTCCrypto;
 use crypto::SecretVec;
 use crypto::StreamCipher;
-use shared::error::Error;
-use shared::error::Result;
 
 use crate::cipher::crypto_error;
 use crate::cipher::new_aes_cm;
 use crate::cryptex::RTP_FIXED_HEADER_LEN;
+use crate::error::Error;
+use crate::error::Result;
 use crate::key_derivation::LABEL_SRTP_HEADER_ENCRYPTION;
 use crate::key_derivation::LABEL_SRTP_HEADER_SALT;
 use crate::key_derivation::Prf;
@@ -57,9 +57,7 @@ impl EncryptedHeaderExtensions {
     let mut set = Self::default();
     for &id in ids {
       if id == 0 {
-        return Err(Error::Other(
-          "header extension id 0 is padding and cannot be encrypted".to_owned(),
-        ));
+        return Err(Error::HeaderExtensionIdZero);
       }
       set.ids[(id >> 6) as usize] |= 1 << (id & 63);
     }

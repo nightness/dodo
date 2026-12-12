@@ -3,8 +3,8 @@ use std::io::Write;
 use bytes::Bytes;
 use rtp::codec::h264::H264Packet;
 use rtp::codec::h265::H265Packet;
-use shared::error::Result;
 
+use crate::error::Result;
 use crate::io::Writer;
 
 const NALU_TTYPE_STAP_A: u32 = 24;
@@ -45,10 +45,10 @@ impl H26xPacket {
   ) -> Result<Bytes> {
     match self {
       H26xPacket::H264(p) => {
-        p.depacketize_with_sequence_number(sequence_number, payload)
+        Ok(p.depacketize_with_sequence_number(sequence_number, payload)?)
       }
       H26xPacket::H265(p) => {
-        p.depacketize_with_sequence_number(sequence_number, payload)
+        Ok(p.depacketize_with_sequence_number(sequence_number, payload)?)
       }
     }
   }

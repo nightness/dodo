@@ -1,12 +1,11 @@
 use std::io::Read;
 use std::io::Write;
 
-use shared::error::*;
-
 use super::alert::*;
 use super::application_data::*;
 use super::change_cipher_spec::*;
 use super::handshake::*;
+use crate::error::*;
 
 /// ## Specifications
 ///

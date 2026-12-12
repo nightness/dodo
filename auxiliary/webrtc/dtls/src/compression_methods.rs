@@ -3,7 +3,8 @@ use std::io::Write;
 
 use byteorder::ReadBytesExt;
 use byteorder::WriteBytesExt;
-use shared::error::Result;
+
+use crate::error::Result;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 /// Compression methods. DTLS in WebRTC always negotiates `Null`.

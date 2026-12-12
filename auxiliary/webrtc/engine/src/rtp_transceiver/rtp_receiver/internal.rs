@@ -3,9 +3,9 @@ use std::time::Instant;
 
 use interceptor::Interceptor;
 use interceptor::StreamInfo;
-use shared::error::Result;
 use shared::time::SystemInstant;
 
+use crate::error::Result;
 use crate::media_stream::MediaStreamId;
 use crate::media_stream::track::MediaStreamTrack;
 use crate::peer_connection::configuration::interceptor_registry::create_stream_info;
@@ -406,7 +406,7 @@ impl RTCRtpReceiverInternal {
     target: Option<Duration>,
   ) -> Result<()> {
     if target.is_some_and(|target| target > MAX_JITTER_BUFFER_TARGET) {
-      return Err(shared::error::Error::RangeError(
+      return Err(crate::Error::RangeError(
         "jitterBufferTarget must be at most 4000 ms".to_string(),
       ));
     }
@@ -1581,7 +1581,7 @@ mod repair_association_test {
   //! [RFC 4588]: https://datatracker.ietf.org/doc/html/rfc4588
 
   // Imported explicitly rather than with `use super::*`: the parent module has
-  // `shared::error::Result` in scope, and the interceptor macros generate `Result<_, _>`.
+  // `crate::Result` in scope, and the interceptor macros generate `Result<_, _>`.
   use std::collections::VecDeque;
   use std::sync::Arc;
   use std::sync::Mutex;
@@ -1591,7 +1591,6 @@ mod repair_association_test {
   use interceptor::StreamInfo;
   use interceptor::TaggedPacket;
   use sansio::Protocol;
-  use shared::error::Error;
 
   use super::RTCRtpReceiverInternal;
   use super::RtpCodecKind;
@@ -1624,7 +1623,7 @@ mod repair_association_test {
     type Rout = TaggedPacket;
     type Wout = TaggedPacket;
     type Eout = ();
-    type Error = Error;
+    type Error = interceptor::Error;
     type Time = Instant;
 
     fn handle_read(&mut self, msg: TaggedPacket) -> Result<(), Self::Error> {

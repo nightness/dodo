@@ -1,7 +1,6 @@
-use shared::error::Error;
-use shared::error::Result;
-
 use super::channum::*;
+use crate::error::Error;
+use crate::error::Result;
 
 const PADDING: usize = 4;
 

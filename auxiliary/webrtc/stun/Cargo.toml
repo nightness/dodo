@@ -12,6 +12,7 @@ path = "src/lib.rs"
 [features]
 default = ["crypto-aws-lc-rs"]
 "crypto-aws-lc-rs" = ["crypto/crypto-aws-lc-rs"]
+"crypto-aws-lc-fips" = ["crypto-aws-lc-rs", "crypto/crypto-aws-lc-fips"]
 
 [dependencies]
 base64 = { version = "0.22.1" }
@@ -23,6 +24,7 @@ precis-profiles = { version = "0.2.0" }
 rand = { version = "0.10.1" }
 sansio = { version = "1" }
 shared = { path = "../shared", package = "dodo_webrtc_shared", default-features = false, features = [] }
+thiserror = { version = "2.0.18" }
 url = { version = "2.5.0" }
 
 [lints.rust]

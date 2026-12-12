@@ -103,6 +103,8 @@ pub mod attribute;
 pub mod description;
 /// Transmission direction (`sendrecv`, `sendonly`, `recvonly`, `inactive`).
 pub mod direction;
+/// Typed errors for SDP parsing and validation.
+pub mod error;
 /// `a=extmap` RTP header-extension declarations and the well-known extension URIs.
 pub mod extmap;
 /// The checks the fuzz targets in `fuzz/` run, shared with the replay test of
@@ -121,3 +123,5 @@ pub use description::media::MediaDescription;
 pub use description::session::ParseOptions;
 pub use description::session::SdpDecimal;
 pub use description::session::SessionDescription;
+pub use error::Error;
+pub use error::Result;

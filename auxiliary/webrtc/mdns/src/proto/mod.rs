@@ -33,11 +33,11 @@ use shared::TaggedBytesMut;
 use shared::TransportContext;
 use shared::TransportMessage;
 use shared::TransportProtocol;
-use shared::error::Error;
-use shared::error::Result;
 
 use crate::config::DEFAULT_QUERY_INTERVAL;
 use crate::config::MdnsConfig;
+use crate::error::Error;
+use crate::error::Result;
 use crate::message::RCode;
 
 /// The mDNS multicast group address (224.0.0.251).

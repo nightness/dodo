@@ -19,7 +19,6 @@ use std::collections::VecDeque;
 use std::time::Instant;
 
 use sansio::Protocol;
-use shared::error::Error;
 
 use super::decoder::FlexFec03Decoder;
 use crate::Attribute;
@@ -27,6 +26,7 @@ use crate::AttributedPacket;
 use crate::Interceptor;
 use crate::Packet;
 use crate::TaggedPacket;
+use crate::error::Error;
 use crate::stream_info::StreamInfo;
 
 /// Builder for [`FlexFec03ReceiveInterceptor`].

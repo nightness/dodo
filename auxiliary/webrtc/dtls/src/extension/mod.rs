@@ -27,8 +27,8 @@ use extension_supported_point_formats::*;
 use extension_supported_signature_algorithms::*;
 use extension_use_extended_master_secret::*;
 use extension_use_srtp::*;
-use shared::error::*;
 
+use crate::error::*;
 use crate::extension::renegotiation_info::ExtensionRenegotiationInfo;
 
 // https://www.iana.org/assignments/tls-extensiontype-values/tls-extensiontype-values.xhtml
@@ -120,9 +120,7 @@ pub(crate) fn encode_alpn(protocols: &[String]) -> Vec<u8> {
 /// The protocol names of an ALPN extension's extension_data (RFC 7301 section 3.1): an error
 /// when it is not a non-empty list of non-empty names filling the extension exactly.
 pub(crate) fn parse_alpn(data: &[u8]) -> Result<Vec<String>> {
-  let malformed = || {
-    Error::Other("malformed application_layer_protocol_negotiation".to_owned())
-  };
+  let malformed = || Error::MalformedAlpnExtension;
   let (length, mut list) = match data {
     [a, b, rest @ ..] => (usize::from(u16::from_be_bytes([*a, *b])), rest),
     _ => return Err(malformed()),
@@ -188,7 +186,7 @@ impl Extension {
         {
           Ok(connection_id)
         }
-        _ => Err(Error::Other("malformed connection_id extension".to_owned())),
+        _ => Err(Error::MalformedConnectionIdExtension),
       }),
       _ => None,
     }

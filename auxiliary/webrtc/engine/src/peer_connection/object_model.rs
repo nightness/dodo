@@ -2,10 +2,9 @@
 //! `addTrack`, `removeTrack`, `replaceTrack`, the direction setter and `stop()` do to the
 //! sender, receiver and transceiver objects (webrtc-pc sections 5.1 to 5.4).
 
-use shared::error::Error;
-use shared::error::Result;
-
 use super::RTCPeerConnection;
+use crate::error::Error;
+use crate::error::Result;
 use crate::media_stream::track::MediaStreamTrack;
 use crate::peer_connection::event::RTCPeerConnectionEvent;
 use crate::peer_connection::event::RTCTrackEvent;
@@ -102,8 +101,10 @@ impl RTCPeerConnection {
     let (track, send_encodings, codec_preferences) =
       self.normalize_sender_track(track, send_encodings)?;
 
-    let resets_offer_created =
-      self.setting_engine.rollback_resets_offer_created_senders;
+    let resets_offer_created = self
+      .setting_engine
+      .sdp
+      .rollback_resets_offer_created_senders;
     let transceiver = &mut self.rtp_transceivers[id];
     if transceiver.get_codec_preferences().is_empty()
       && !codec_preferences.is_empty()

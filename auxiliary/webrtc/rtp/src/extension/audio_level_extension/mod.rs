@@ -2,11 +2,12 @@ use bytes::Buf;
 use bytes::BufMut;
 use serde::Deserialize;
 use serde::Serialize;
-use shared::error::Error;
-use shared::error::Result;
 use shared::marshal::Marshal;
 use shared::marshal::MarshalSize;
 use shared::marshal::Unmarshal;
+
+use crate::error::Error;
+use crate::error::Result;
 
 // AUDIO_LEVEL_EXTENSION_SIZE One byte header size
 /// The extension's encoded size in bytes.
@@ -61,9 +62,7 @@ pub fn parse_vad_attribute(extension_attributes: Option<&str>) -> Result<bool> {
   match extension_attributes.map(str::trim) {
     None | Some("") | Some("vad=on") => Ok(true),
     Some("vad=off") => Ok(false),
-    Some(other) => Err(Error::Other(format!(
-      "ssrc-audio-level: unknown extension attribute {other:?}"
-    ))),
+    Some(other) => Err(Error::InvalidAudioLevelAttribute(other.to_owned())),
   }
 }
 
@@ -77,6 +76,8 @@ impl AudioLevelExtension {
 }
 
 impl Unmarshal for AudioLevelExtension {
+  type Error = crate::Error;
+
   /// Unmarshal parses the passed byte slice and stores the result in the members
   fn unmarshal<B>(raw_packet: &mut B) -> Result<Self>
   where
@@ -104,6 +105,8 @@ impl MarshalSize for AudioLevelExtension {
 }
 
 impl Marshal for AudioLevelExtension {
+  type Error = crate::Error;
+
   /// MarshalTo serializes the members to buffer
   fn marshal_to(&self, mut buf: &mut [u8]) -> Result<usize> {
     if buf.remaining_mut() < AUDIO_LEVEL_EXTENSION_SIZE {

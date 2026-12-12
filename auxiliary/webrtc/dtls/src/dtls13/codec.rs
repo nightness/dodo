@@ -1,8 +1,8 @@
 //! Readers and writers for the TLS presentation language (RFC 8446 section 3): big-endian
 //! integers and vectors with a one-, two- or three-byte length in front.
 
-use shared::error::Error;
-use shared::error::Result;
+use crate::error::Error;
+use crate::error::Result;
 
 /// Reads a TLS structure from a byte slice. Every read fails, rather than panics, when the
 /// slice is too short.

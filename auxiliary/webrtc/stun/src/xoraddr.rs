@@ -4,10 +4,9 @@ use std::net::IpAddr;
 use std::net::Ipv4Addr;
 use std::net::Ipv6Addr;
 
-use shared::error::*;
-
 use crate::addr::*;
 use crate::attributes::*;
+use crate::error::*;
 use crate::message::*;
 
 const WORD_SIZE: usize = mem::size_of::<usize>();
